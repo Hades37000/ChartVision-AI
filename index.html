@@ -418,7 +418,8 @@
         document.getElementById("pair-label").innerText = `${priceData.pair} @ ${priceData.price}`;
       }
 
-      const res = await fetch("https://binaryserver.onrender.com/api/candles", { cache: "no-store" });
+      const pair = document.getElementById("pair").value;
+const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
       const data = await res.json();
       if (!data.candles || data.candles.length < 2) {
         alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت على المنصة وانتظر جمع 15 شمعة.");
