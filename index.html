@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AlgoDzPredict • AI Chart Analyzer</title>
+<style>
+  :root {
+    --bg: #0b0e17; --card: #131826; --border: #232d42;
+    --green: #10b981; --red: #ef4444; --purple: #6366f1;
+    --text: #fff; --muted: #9ca3af;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); min-height:100vh; }
+  .header { display:flex; justify-content:space-between; align-items:center; padding:15px 20px; background:#101423; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:10; }
+  .logo { font-weight:900; color:var(--green); font-size:18px; letter-spacing:1px; }
+  .tabs button { background:#1e2538; border:none; color:var(--muted); padding:8px 16px; border-radius:8px; cursor:pointer; }
+  .tabs button.active { background:var(--purple); color:#fff; font-weight:bold; }
+  .container { max-width:480px; margin:20px auto; padding:15px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; margin-bottom:15px; }
+  .row { display:flex; gap:10px; margin-bottom:15px; }
+  .select-box { flex:1; background:#0d111a; border:1px solid #2a344a; padding:10px; border-radius:10px; color:#fff; font-weight:bold; }
+  .tf-buttons { display:flex; gap:5px; margin-top:10px; }
+  .tf-btn { flex:1; background:#192032; border:none; color:var(--muted); padding:10px 0; border-radius:8px; cursor:pointer; font-size:12px; }
+  .tf-btn.active { background:var(--purple); color:#fff; font-weight:bold; }
+  .prediction-box { background:linear-gradient(135deg,#2d1430,#131826); border:1px solid #6b21a8; border-radius:16px; padding:20px; text-align:center; margin-bottom:15px; }
+  .prediction-title { font-size:26px; font-weight:bold; color:#f472b6; }
+  .prediction-title.call { color:var(--green); }
+  .prediction-title.put { color:var(--red); }
+  .sub-text { font-size:12px; color:var(--muted); margin-top:5px; }
+  .action-buttons { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:15px; }
+  .btn { padding:12px; border-radius:10px; cursor:pointer; font-weight:bold; border:none; transition:0.2s; }
+  .btn:active { transform:scale(0.97); }
+  .btn-upload { background:#1e293b; color:#38bdf8; border:1px solid #38bdf8; }
+  .btn-scan { background:var(--purple); color:#fff; }
+  .btn-camera { background:#0f766e; color:#fff; }
+  .reasons { text-align:right; font-size:12px; margin-top:10px; line-height:1.8; }
+  .reason-tag { display:inline-block; background:rgba(16,185,129,0.15); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3); border-radius:6px; padding:2px 8px; margin:2px; }
+  .preview-img { width:100%; border-radius:10px; margin-top:10px; max-height:200px; object-fit:contain; background:#000; }
+  .footer-note { text-align:center; font-size:11px; color:#6b7280; margin-top:15px; }
+  .loader { display:none; text-align:center; padding:15px; }
+  .loader.active { display:block; }
+  .spinner { width:40px; height:40px; border:4px solid #1e293b; border-top-color:#6366f1; border-radius:50%; animation:spin 1s linear infinite; margin:0 auto; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">AlgoDzPredict</div>
+    <div class="tabs">
+      <button class="active">التوقّع</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div style="text-align:center; margin-bottom:15px;">
+      <small style="color:#6b7280;">AI CHART SCANNER / 01</small>
+      <h2 style="margin:5px 0;">حلّل الشارت.</h2>
+      <small style="color:var(--muted);">ارفع صورة الشارت أو التقطها لتحليل الاتجاه.</small>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <div style="flex:1;">
+          <small style="color:var(--muted);">زوج العملات</small>
+          <select class="select-box" id="pair">
+            <option>EUR/USD OTC</option><option>GBP/USD OTC</option>
+            <option>AUD/CAD OTC</option><option>USD/CNH OTC</option>
+            <option>GOLD OTC</option><option>BTC/USD OTC</option>
+          </select>
+        </div>
+        <div style="flex:1;">
+          <small style="color:var(--muted);">مدّة الشمعة</small>
+          <select class="select-box" id="candle">
+            <option value="5">5s</option><option value="15">15s</option>
+            <option value="60" selected>1m</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <small style="color:var(--muted);">مدّة التوقّع (Expiry)</small>
+        <div class="tf-buttons" id="expiry-group">
+          <button class="tf-btn" data-exp="15">15s</button>
+          <button class="tf-btn" data-exp="30">30s</button>
+          <button class="tf-btn active" data-exp="60">1m</button>
+          <button class="tf-btn" data-exp="120">2m</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <button class="btn btn-upload" style="flex:1;" onclick="document.getElementById('file-input').click()">📷 صورة الشارت</button>
+        <button class="btn btn-camera" style="flex:1;" onclick="document.getElementById('camera-input').click()">⛶ التقاط الشارت</button>
+      </div>
+      <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleImage(this)">
+      <input type="file" id="camera-input" accept="image/*" capture="environment" style="display:none" onchange="handleImage(this)">
+      <div id="preview-container" style="display:none;">
+        <img id="preview-img" class="preview-img" alt="Chart Preview">
+        <button class="btn btn-scan" style="width:100%; margin-top:8px;" onclick="analyzeImage()">⚡ تحليل الصورة</button>
+      </div>
+      <div class="loader" id="loader">
+        <div class="spinner"></div>
+        <p style="color:var(--muted); margin-top:8px; font-size:12px;">جاري تحليل الشارت...</p>
+      </div>
+    </div>
+
+    <div class="prediction-box" id="result-box">
+      <div style="display:flex; justify-content:space-between;">
+        <span class="sub-text" id="pair-label">—</span>
+        <span class="sub-text" id="expiry-label">—</span>
+      </div>
+      <div class="prediction-title" id="prediction-title">WAIT</div>
+      <div class="sub-text" id="confidence-label">الثقة: 0%</div>
+      <div class="reasons" id="reasons"></div>
+    </div>
+
+    <div class="action-buttons">
+      <button class="btn btn-upload" onclick="clearData()">🗑️ مسح</button>
+      <button class="btn btn-upload" onclick="window.location.reload()">🔄 إعادة</button>
+    </div>
+
+    <div class="footer-note">⚠️ أداة تحليل فني — لا تضمن الأرباح. للتجربة فقط.</div>
+  </div>
+
+<script>
+  let uploadedImage = null;
+
+  function handleImage(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = document.getElementById("preview-img");
+      img.src = e.target.result;
+      document.getElementById("preview-container").style.display = "block";
+      uploadedImage = img;
+      img.onload = () => analyzeImage();
+    };
+    reader.readAsDataURL(file);
+    input.value = "";
+  }
+
+  function analyzeImagePixels(imgElement) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = imgElement.naturalWidth || imgElement.width;
+    canvas.height = imgElement.naturalHeight || imgElement.height;
+    ctx.drawImage(imgElement, 0, 0, canvas.width, canvas.height);
+
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let greenCount = 0, redCount = 0, greenCenterSum = 0, redCenterSum = 0;
+    let greenLeft = 0, greenRight = 0, redLeft = 0, redRight = 0;
+    const halfW = canvas.width / 2;
+
+    for (let y = 0; y < canvas.height; y += 4) {
+      for (let x = 0; x < canvas.width; x += 4) {
+        const i = (y * canvas.width + x) * 4;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        const isGreen = g > 140 && r < 100 && b < 130;
+        const isRed = r > 160 && g < 90 && b < 110;
+        if (isGreen) {
+          greenCount++;
+          greenCenterSum += (canvas.height - y);
+          if (x < halfW) greenLeft++; else greenRight++;
+        } else if (isRed) {
+          redCount++;
+          redCenterSum += (canvas.height - y);
+          if (x < halfW) redLeft++; else redRight++;
+        }
+      }
+    }
+
+    const total = greenCount + redCount;
+    if (total < 50) {
+      return { decision: "WAIT", confidence: 0, reasons: ["لم يتم اكتشاف شموع واضحة في الصورة."] };
+    }
+
+    const greenMomentum = (greenRight - greenLeft) / Math.max(greenCount, 1);
+    const redMomentum = (redRight - redLeft) / Math.max(redCount, 1);
+    const greenRatio = greenCount / total;
+    let bullScore = 0, bearScore = 0, reasons = [];
+
+    if (greenRatio > 0.6) { bullScore += 4; reasons.push(`الشموع الخضراء ${(greenRatio * 100).toFixed(0)}%`); }
+    else if (greenRatio < 0.4) { bearScore += 4; reasons.push(`الشموع الحمراء ${((1 - greenRatio) * 100).toFixed(0)}%`); }
+
+    if (greenMomentum > 0.15) { bullScore += 3; reasons.push("الخضراء تتركز في الجزء الحديث (اندفاع صاعد)"); }
+    else if (redMomentum > 0.15) { bearScore += 3; reasons.push("الحمراء تتركز في الجزء الحديث (اندفاع هابط)"); }
+
+    const avgGreenHeight = greenCount > 0 ? greenCenterSum / greenCount : 0;
+    const avgRedHeight = redCount > 0 ? redCenterSum / redCount : 0;
+    if (avgGreenHeight > avgRedHeight * 1.05) { bullScore += 2; reasons.push("الخضراء أعلى من الحمراء"); }
+    else if (avgRedHeight > avgGreenHeight * 1.05) { bearScore += 2; reasons.push("الحمراء أعلى من الخضراء"); }
+
+    let decision = "WAIT", confidence = 0;
+    if (bullScore >= 6) { decision = "CALL"; confidence = Math.min(95, 55 + bullScore * 5); }
+    else if (bearScore >= 6) { decision = "PUT"; confidence = Math.min(95, 55 + bearScore * 5); }
+    else { decision = "WAIT"; confidence = 45; reasons.push("الإشارات متوازنة — انتظر"); }
+
+    return { decision, confidence, reasons: reasons.slice(0, 4) };
+  }
+
+  function analyzeImage() {
+    if (!uploadedImage) return;
+    document.getElementById("loader").classList.add("active");
+    setTimeout(() => {
+      const result = analyzeImagePixels(uploadedImage);
+      document.getElementById("loader").classList.remove("active");
+      const pair = document.getElementById("pair").value;
+      const expiry = document.querySelector(".tf-btn.active")?.dataset.exp || "60";
+      document.getElementById("pair-label").innerText = pair;
+      document.getElementById("expiry-label").innerText = `Expiry: ${expiry}s`;
+      const title = document.getElementById("prediction-title");
+      title.innerText = result.decision;
+      title.className = "prediction-title " + (result.decision === "CALL" ? "call" : result.decision === "PUT" ? "put" : "");
+      document.getElementById("confidence-label").innerText = `الثقة: ${result.confidence}%`;
+      document.getElementById("reasons").innerHTML = result.reasons.map(r => `<span class="reason-tag">${r}</span>`).join("");
+    }, 500);
+  }
+
+  function clearData() {
+    document.getElementById("preview-container").style.display = "none";
+    uploadedImage = null;
+    document.getElementById("prediction-title").innerText = "WAIT";
+    document.getElementById("prediction-title").className = "prediction-title";
+    document.getElementById("confidence-label").innerText = "الثقة: 0%";
+    document.getElementById("reasons").innerHTML = "";
+    document.getElementById("pair-label").innerText = "—";
+    document.getElementById("expiry-label").innerText = "—";
+  }
+
+  document.querySelectorAll(".tf-btn").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".tf-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    };
+  });
+</script>
+</body>
+</html>
