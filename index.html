@@ -52,7 +52,7 @@
     <div style="text-align:center; margin-bottom:15px;">
       <small style="color:#6b7280;">MULTI-STRATEGY ANALYZER / 01</small>
       <h2 style="margin:5px 0;">حلّل الشارت.</h2>
-      <small style="color:var(--muted);">ارفع صورة الشارت أو الصق أسعار CSV لتحليل الاتجاه.</small>
+      <small style="color:var(--muted);">ارفع صورة الشارت أو اضغط "عيّنة بيانات" لجلب الشموع الحقيقية.</small>
     </div>
 
     <div class="card">
@@ -85,7 +85,6 @@
       </div>
     </div>
 
-    <!-- قسم رفع الصورة -->
     <div class="card">
       <div style="display:flex; gap:8px; margin-bottom:10px;">
         <button class="btn btn-upload" style="flex:1;" onclick="document.getElementById('file-input').click()">📷 صورة الشارت</button>
@@ -103,7 +102,6 @@
       </div>
     </div>
 
-    <!-- قسم CSV -->
     <div class="card">
       <small style="color:var(--muted);">أو الصق أسعار الشموع (Open,High,Low,Close)</small>
       <textarea id="csv-input" placeholder="1.0900,1.0905,1.0898,1.0902&#10;..."></textarea>
@@ -131,7 +129,6 @@
 <script>
   let uploadedImage = null;
 
-  // ============ المؤشرات ============
   function calcEMA(values, period) {
     if (values.length < period) return null;
     const k = 2 / (period + 1);
@@ -186,7 +183,6 @@
     return near00 || near50;
   }
 
-  // ============ محرك الاستراتيجيات ============
   function analyzeCandles(candles, strategy, pair) {
     const n = candles.length;
     if (n < 20) return { decision: "WAIT", confidence: 0, reasons: ["تحتاج 20 شمعة على الأقل"] };
@@ -216,7 +212,6 @@
 
     let bullScore = 0, bearScore = 0, bullReasons = [], bearReasons = [];
 
-    // 1) الشموع والذيل
     if (c1.low <= supWick * 1.0001 && c1.close > supWick) { bullScore += 3; bullReasons.push("كسر كاذب لقاع سيولة"); }
     if (wickRejectUp) { bullScore += 3; bullReasons.push("ذيل رفض سفلي ≥50%"); }
     if (bullEngulf) { bullScore += 2; bullReasons.push("شمعة ابتلاعية شرائية"); }
@@ -225,7 +220,6 @@
     if (wickRejectDown) { bearScore += 3; bearReasons.push("ذيل رفض علوي ≥50%"); }
     if (bearEngulf) { bearScore += 2; bearReasons.push("شمعة ابتلاعية بيعية"); }
 
-    // 2) المؤشرات حسب الاستراتيجية
     if (strategy === "QUANT_HFT") {
       if (rsi14 !== null && rsi14 < 30) { bullScore += 2; bullReasons.push(`RSI تشبع بيعي (${rsi14.toFixed(1)})`); }
       if (rsi14 !== null && rsi14 > 70) { bearScore += 2; bearReasons.push(`RSI تشبع شرائي (${rsi14.toFixed(1)})`); }
@@ -235,7 +229,6 @@
       if (cci7 !== null && cci7 < -100) { bearScore += 1; bearReasons.push(`CCI=${cci7.toFixed(0)}`); }
       if (instLevel) { bullScore += 2; bullReasons.push("قرب مستوى مؤسسي"); bearScore += 1; bearReasons.push("قرب مستوى مؤسسي"); }
     } else if (strategy === "UM_MIRNA") {
-      // استراتيجية الجنود الثلاث: الاعتماد على 3 شموع قوية متتالية
       const last3 = candles.slice(-4, -1);
       const allGreen = last3.every(c => c.close > c.open);
       const allRed = last3.every(c => c.close < c.open);
@@ -246,7 +239,6 @@
       if (ema50 !== null && pr > ema50) { bullScore += 2; bullReasons.push("الاتجاه صاعد"); }
       if (ema50 !== null && pr < ema50) { bearScore += 2; bearReasons.push("الاتجاه هابط"); }
     } else if (strategy === "MEDO_ALL") {
-      // SNR + Rejection + Round Number
       if (instLevel) { bullScore += 3; bullReasons.push("رقم نفسي (.000/.500)"); bearScore += 2; bearReasons.push("رقم نفسي (.000/.500)"); }
       if (wickRejectUp) { bullScore += 2; bullReasons.push("رفض قوي من الدعم"); }
       if (wickRejectDown) { bearScore += 2; bearReasons.push("رفض قوي من المقاومة"); }
@@ -254,7 +246,6 @@
       if (cci7 !== null && cci7 < 0) { bearScore += 1; bearReasons.push(`CCI سلبي`); }
     }
 
-    // 3) فلتر التذبذب (ATR)
     const atrRatio = atr14 / pr;
     if (atrRatio < 0.00002) {
       return { decision: "WAIT", confidence: 0, reasons: ["تقلب منخفض جداً — يُفضل الانتظار"] };
@@ -271,7 +262,6 @@
       confidence = Math.min(95, 55 + (bearScore - minScore) * 6);
       reasons = bearReasons.slice(0, 4);
     } else {
-      // إذا كانت النقاط متقاربة لكن هناك اتجاه حديث
       if (bullScore > bearScore) {
         decision = "CALL";
         confidence = 50;
@@ -290,7 +280,6 @@
     return { decision, confidence, reasons };
   }
 
-  // ============ تحليل الصور ============
   function analyzeImagePixels(imgElement) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
@@ -419,17 +408,31 @@
     }, 500);
   }
 
-  function loadSample() {
-    const base = 1.0900;
-    let lines = [];
-    for (let i = 0; i < 30; i++) {
-      const o = base + Math.random() * 0.001;
-      const c = o + (Math.random() - 0.5) * 0.002;
-      const h = Math.max(o, c) + Math.random() * 0.0005;
-      const l = Math.min(o, c) - Math.random() * 0.0005;
-      lines.push(`${o.toFixed(5)},${h.toFixed(5)},${l.toFixed(5)},${c.toFixed(5)}`);
+  // ✅ جلب الشموع والسعر الحقيقي من السيرفر
+  async function loadSample() {
+    try {
+      const priceRes = await fetch("https://binaryserver.onrender.com/api/current_price", { cache: "no-store" });
+      const priceData = await priceRes.json();
+      if (priceData.pair) document.getElementById("pair").value = priceData.pair;
+      if (priceData.price > 0) {
+        document.getElementById("pair-label").innerText = `${priceData.pair} @ ${priceData.price}`;
+      }
+
+      const res = await fetch("https://binaryserver.onrender.com/api/candles", { cache: "no-store" });
+      const data = await res.json();
+      if (!data.candles || data.candles.length < 2) {
+        alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت على المنصة وانتظر جمع 15 شمعة.");
+        return;
+      }
+      const lines = data.candles.map(c => `${c.open},${c.high},${c.low},${c.close}`);
+      if (priceData.price > 0) {
+        lines.push(`${priceData.price},${priceData.price},${priceData.price},${priceData.price}`);
+      }
+      document.getElementById("csv-input").value = lines.join("\n");
+      analyzePrices();
+    } catch (e) {
+      alert("❌ تعذر جلب البيانات من السيرفر. تأكد من أن البوت يعمل وأن Render مستيقظ.");
     }
-    document.getElementById("csv-input").value = lines.join("\n");
   }
 
   function clearData() {
