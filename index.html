@@ -149,16 +149,23 @@
     ctx.drawImage(imgElement, 0, 0, canvas.width, canvas.height);
 
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    let greenCount = 0, redCount = 0, greenCenterSum = 0, redCenterSum = 0;
+    let greenCount = 0, redCount = 0;
+    let greenCenterSum = 0, redCenterSum = 0;
     let greenLeft = 0, greenRight = 0, redLeft = 0, redRight = 0;
-    const halfW = canvas.width / 2;
 
-    for (let y = 0; y < canvas.height; y += 4) {
-      for (let x = 0; x < canvas.width; x += 4) {
+    // تجاهل الحواف والواجهة — التركيز على 70% الوسطى من الصورة
+    const startX = Math.floor(canvas.width * 0.12);
+    const endX = Math.floor(canvas.width * 0.88);
+    const startY = Math.floor(canvas.height * 0.10);
+    const endY = Math.floor(canvas.height * 0.92);
+    const halfW = (startX + endX) / 2;
+
+    for (let y = startY; y < endY; y += 3) {
+      for (let x = startX; x < endX; x += 3) {
         const i = (y * canvas.width + x) * 4;
         const r = data[i], g = data[i + 1], b = data[i + 2];
-        const isGreen = g > 140 && r < 100 && b < 130;
-        const isRed = r > 160 && g < 90 && b < 110;
+        const isGreen = g > 110 && g > r * 1.25 && g > b * 1.05;
+        const isRed = r > 130 && r > g * 1.35 && r > b * 1.05;
         if (isGreen) {
           greenCount++;
           greenCenterSum += (canvas.height - y);
@@ -172,30 +179,75 @@
     }
 
     const total = greenCount + redCount;
-    if (total < 50) {
-      return { decision: "WAIT", confidence: 0, reasons: ["لم يتم اكتشاف شموع واضحة في الصورة."] };
+    if (total < 30) {
+      return {
+        decision: "WAIT", confidence: 0,
+        reasons: ["لم يتم اكتشاف شموع كافية في الصورة. جرّب قص الصورة حول الشارت فقط."]
+      };
     }
 
+    const greenRatio = greenCount / total;
     const greenMomentum = (greenRight - greenLeft) / Math.max(greenCount, 1);
     const redMomentum = (redRight - redLeft) / Math.max(redCount, 1);
-    const greenRatio = greenCount / total;
-    let bullScore = 0, bearScore = 0, reasons = [];
-
-    if (greenRatio > 0.6) { bullScore += 4; reasons.push(`الشموع الخضراء ${(greenRatio * 100).toFixed(0)}%`); }
-    else if (greenRatio < 0.4) { bearScore += 4; reasons.push(`الشموع الحمراء ${((1 - greenRatio) * 100).toFixed(0)}%`); }
-
-    if (greenMomentum > 0.15) { bullScore += 3; reasons.push("الخضراء تتركز في الجزء الحديث (اندفاع صاعد)"); }
-    else if (redMomentum > 0.15) { bearScore += 3; reasons.push("الحمراء تتركز في الجزء الحديث (اندفاع هابط)"); }
-
     const avgGreenHeight = greenCount > 0 ? greenCenterSum / greenCount : 0;
     const avgRedHeight = redCount > 0 ? redCenterSum / redCount : 0;
-    if (avgGreenHeight > avgRedHeight * 1.05) { bullScore += 2; reasons.push("الخضراء أعلى من الحمراء"); }
-    else if (avgRedHeight > avgGreenHeight * 1.05) { bearScore += 2; reasons.push("الحمراء أعلى من الخضراء"); }
 
-    let decision = "WAIT", confidence = 0;
-    if (bullScore >= 6) { decision = "CALL"; confidence = Math.min(95, 55 + bullScore * 5); }
-    else if (bearScore >= 6) { decision = "PUT"; confidence = Math.min(95, 55 + bearScore * 5); }
-    else { decision = "WAIT"; confidence = 45; reasons.push("الإشارات متوازنة — انتظر"); }
+    let bullScore = 0, bearScore = 0, reasons = [];
+
+    // 1) نسبة الشموع
+    if (greenRatio > 0.55) {
+      bullScore += 4;
+      reasons.push(`الشموع الخضراء ${(greenRatio * 100).toFixed(0)}%`);
+    } else if (greenRatio < 0.45) {
+      bearScore += 4;
+      reasons.push(`الشموع الحمراء ${((1 - greenRatio) * 100).toFixed(0)}%`);
+    } else if (greenRatio >= 0.50) {
+      bullScore += 1;
+    } else {
+      bearScore += 1;
+    }
+
+    // 2) اتجاه حديث (يمين الشارت = الأحدث)
+    if (greenMomentum > 0.08) {
+      bullScore += 3;
+      reasons.push("اندفاع صاعد حديث");
+    } else if (redMomentum > 0.08) {
+      bearScore += 3;
+      reasons.push("اندفاع هابط حديث");
+    }
+
+    // 3) مقارنة متوسط ارتفاع الشموع
+    if (avgGreenHeight > avgRedHeight * 1.02) {
+      bullScore += 3;
+      reasons.push("القوة الشرائية أعلى");
+    } else if (avgRedHeight > avgGreenHeight * 1.02) {
+      bearScore += 3;
+      reasons.push("القوة البيعية أعلى");
+    }
+
+    // 4) ترجيح بسيط حسب الاتجاه الحديث إذا كان متعادلاً
+    if (bullScore === bearScore) {
+      if (greenMomentum >= redMomentum) {
+        bullScore += 1;
+        reasons.push("ترجيح حديث صاعد");
+      } else {
+        bearScore += 1;
+        reasons.push("ترجيح حديث هابط");
+      }
+    }
+
+    let decision, confidence;
+    if (bullScore > bearScore) {
+      decision = "CALL";
+      confidence = Math.min(95, 50 + (bullScore - bearScore) * 6);
+    } else if (bearScore > bullScore) {
+      decision = "PUT";
+      confidence = Math.min(95, 50 + (bearScore - bullScore) * 6);
+    } else {
+      decision = "WAIT";
+      confidence = 45;
+      reasons.push("الإشارات متوازنة — انتظر");
+    }
 
     return { decision, confidence, reasons: reasons.slice(0, 4) };
   }
