@@ -233,7 +233,7 @@
       <div class="sub-text" id="result-status" style="margin-top:8px; font-weight:bold; color:#a7f3d0;"></div>
     </div>
 
-    <!-- الأزرار السفلية: عيّنة بيانات + مسح -->
+    <!-- الأزرار السفلية -->
     <div class="action-buttons" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
       <button class="btn btn-upload" onclick="loadSample()">📊 عيّنة بيانات</button>
       <button class="btn btn-upload" onclick="clearData()">🗑️ مسح</button>
@@ -361,12 +361,16 @@
     }
     return labels;
   }
-  async function trainAIModel() {
-    if (typeof tf === "undefined") { alert("⚠️ مكتبة TensorFlow.js لم تُحمّل. تحقق من اتصالك بالإنترنت."); return; }
+
+  async function trainAIModel(silent = false) {
+    if (typeof tf === "undefined") {
+      if (!silent) alert("⚠️ مكتبة TensorFlow.js لم تُحمّل.");
+      return;
+    }
     const text = document.getElementById("csv-input").value.trim();
     const candles = parseCSV(text);
     if (candles.length < 40) {
-      alert("⚠️ تحتاج 40 شمعة على الأقل لتدريب نموذج AI. اضغط 'عيّنة بيانات' أولاً.");
+      if (!silent) alert("⚠️ تحتاج 40 شمعة على الأقل لتدريب نموذج AI.");
       return;
     }
     document.getElementById("ai-train-btn").classList.add("active");
@@ -387,12 +391,13 @@
       xs.dispose(); ys.dispose();
       aiTrained = true;
       logAction("✅ تم تدريب نموذج AI بنجاح.");
-      alert("✅ تم تدريب الذكاء الاصطناعي. اضغط '🔮 توقع AI' لرؤية النتيجة.");
+      if (!silent) alert("✅ تم تدريب الذكاء الاصطناعي. اضغط '🔮 توقع AI'.");
     } catch (e) {
-      alert("❌ فشل التدريب: " + e.message);
+      if (!silent) alert("❌ فشل التدريب: " + e.message);
     }
     document.getElementById("ai-train-btn").classList.remove("active");
   }
+
   async function predictWithAI(candles) {
     if (!aiModel || !aiTrained) return null;
     const features = candlesToFeatures(candles);
@@ -408,6 +413,7 @@
       rawProb: prob
     };
   }
+
   async function showAIPrediction() {
     if (!aiTrained) { alert("⚠️ درّب النموذج أولاً بالضغط على '🧠 تدريب AI'."); return; }
     const candles = parseCSV(document.getElementById("csv-input").value);
@@ -419,7 +425,7 @@
       <div class="stat-row"><span>ثقة AI</span><span>${pred.confidence}%</span></div>
       <div class="stat-row"><span>احتمال الصعود</span><span>${(pred.rawProb * 100).toFixed(1)}%</span></div>
       <div class="stat-row"><span>احتمال الهبوط</span><span>${((1 - pred.rawProb) * 100).toFixed(1)}%</span></div>
-      <div style="margin-top:10px; font-size:11px; color:var(--muted); text-align:center;">⚠️ توقع إحصائي مبني على البيانات التاريخية، وليس ضماناً.</div>
+      <div style="margin-top:10px; font-size:11px; color:var(--muted); text-align:center;">⚠️ توقع إحصائي مبني على البيانات التاريخية.</div>
     `;
     document.getElementById("ai-modal").classList.add("active");
   }
@@ -961,7 +967,7 @@
     }
   }
 
-  // ============ جلب البيانات الحقيقية ============
+  // ============ جلب البيانات الحقيقية + تدريب AI تلقائياً ============
   async function loadSample() {
     try {
       const priceRes = await fetch("https://binaryserver.onrender.com/api/current_price", { cache: "no-store" });
@@ -976,7 +982,7 @@
       const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
       const data = await res.json();
       if (!data.candles || data.candles.length < 2) {
-        alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت وانتظر جمع 15 شمعة.");
+        alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت وانتظر جمع 40 شمعة.");
         return;
       }
       const lines = data.candles.map(c => `${c.open},${c.high},${c.low},${c.close}`);
@@ -985,6 +991,11 @@
       }
       document.getElementById("csv-input").value = lines.join("\n");
       analyzePrices();
+
+      // تدريب AI تلقائياً إذا كان هناك 40 شمعة أو أكثر
+      if (data.candles.length >= 40) {
+        setTimeout(() => { trainAIModel(true); }, 600);
+      }
     } catch (e) {
       alert("❌ تعذر جلب البيانات من السيرفر.");
     }
