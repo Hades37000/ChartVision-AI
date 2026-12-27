@@ -233,7 +233,13 @@
       <div class="sub-text" id="result-status" style="margin-top:8px; font-weight:bold; color:#a7f3d0;"></div>
     </div>
 
-    <div class="footer-note">⚠️ أداة تحليل فني — لا تضمن الأرباح. اضغط لإخلاء المسؤولية.</div>
+    <!-- الأزرار السفلية: عيّنة بيانات + مسح -->
+    <div class="action-buttons" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+      <button class="btn btn-upload" onclick="loadSample()">📊 عيّنة بيانات</button>
+      <button class="btn btn-upload" onclick="clearData()">🗑️ مسح</button>
+    </div>
+
+    <div class="footer-note" onclick="showDisclaimer()" style="cursor:pointer;">⚠️ أداة تحليل فني — لا تضمن الأرباح. اضغط لإخلاء المسؤولية.</div>
   </div>
 
   <!-- نافذة القص -->
@@ -325,7 +331,6 @@
   // ============ الذكاء الاصطناعي ============
   let aiModel = null;
   let aiTrained = false;
-  let lastAIPrediction = null;
 
   function candlesToFeatures(candles) {
     const features = [];
@@ -408,7 +413,6 @@
     const candles = parseCSV(document.getElementById("csv-input").value);
     const pred = await predictWithAI(candles);
     if (!pred) { alert("⚠️ لا توجد بيانات كافية للتوقع."); return; }
-    lastAIPrediction = pred;
     const body = document.getElementById("ai-body");
     body.innerHTML = `
       <div class="stat-row"><span>توقع AI</span><span style="color:${pred.decision === "CALL" ? "#10b981" : pred.decision === "PUT" ? "#ef4444" : "#9ca3af"}">${pred.decision}</span></div>
@@ -746,7 +750,6 @@
       document.getElementById("result-status").innerText = `⏳ جاري تقييم الإشارة خلال ${expirySec} ثانية...`;
       setTimeout(evaluatePendingSignal, expirySec * 1000 + 500);
 
-      // تصفية بواسطة AI إذا كان مدرباً
       if (aiTrained) {
         const candles = parseCSV(document.getElementById("csv-input").value);
         predictWithAI(candles).then(aiPred => {
@@ -958,6 +961,7 @@
     }
   }
 
+  // ============ جلب البيانات الحقيقية ============
   async function loadSample() {
     try {
       const priceRes = await fetch("https://binaryserver.onrender.com/api/current_price", { cache: "no-store" });
@@ -1048,7 +1052,7 @@
     link.click();
   }
   function showIndicators() {
-    if (!lastIndicators) { alert("لا توجد مؤشرات محسوبة بعد. اضغط 'عيّنة' أولاً."); return; }
+    if (!lastIndicators) { alert("لا توجد مؤشرات محسوبة بعد. اضغط 'عيّنة بيانات' أولاً."); return; }
     const body = document.getElementById("indicators-body");
     body.innerHTML = `
       <div class="ind-row"><span>السعر الحالي</span><span>${lastIndicators.price}</span></div>
