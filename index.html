@@ -42,6 +42,25 @@
   .loader.active { display:block; }
   .spinner { width:40px; height:40px; border:4px solid #1e293b; border-top-color:#6366f1; border-radius:50%; animation:spin 1s linear infinite; margin:0 auto; }
   @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* عدّاد الرابحة والخاسرة */
+  .stats-box {
+    background:linear-gradient(135deg,#0f172a,#131826);
+    border:1px solid #1e293b; border-radius:16px;
+    padding:14px; margin-bottom:15px;
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .stats-item { text-align:center; flex:1; }
+  .stats-item .num { font-size:22px; font-weight:900; }
+  .stats-item .lbl { font-size:10px; color:var(--muted); }
+  .win-num { color:var(--green); }
+  .loss-num { color:var(--red); }
+  .acc-num { color:#38bdf8; }
+  .btn-reset-stats {
+    background:rgba(239,68,68,0.12); color:#fca5a5;
+    border:1px solid rgba(239,68,68,0.4);
+    border-radius:8px; padding:6px 10px; font-size:10px; font-weight:bold; cursor:pointer;
+  }
 </style>
 </head>
 <body>
@@ -56,52 +75,69 @@
       <small style="color:var(--muted);">ارفع صورة الشارت أو التقطه تلقائياً لتحليل الاتجاه.</small>
     </div>
 
+    <!-- عدّاد الإحصائيات -->
+    <div class="stats-box">
+      <div class="stats-item">
+        <div class="num win-num" id="stat-win">0</div>
+        <div class="lbl">رابحة (W)</div>
+      </div>
+      <div class="stats-item">
+        <div class="num loss-num" id="stat-loss">0</div>
+        <div class="lbl">خاسرة (L)</div>
+      </div>
+      <div class="stats-item">
+        <div class="num acc-num" id="stat-acc">0%</div>
+        <div class="lbl">الدقة</div>
+      </div>
+      <button class="btn-reset-stats" onclick="resetStats()">تصفير</button>
+    </div>
+
     <div class="card">
       <div class="row">
         <div style="flex:1;">
           <small style="color:var(--muted);">زوج العملات</small>
           <select class="select-box" id="pair">
-  <option value="ALL">🌐 كل الأزواج (Auto)</option>
-  <optgroup label="عملات رئيسية OTC">
-    <option>EUR/USD OTC</option>
-    <option>GBP/USD OTC</option>
-    <option>USD/JPY OTC</option>
-    <option>USD/CHF OTC</option>
-    <option>USD/CAD OTC</option>
-    <option>AUD/USD OTC</option>
-    <option>NZD/USD OTC</option>
-    <option>EUR/GBP OTC</option>
-    <option>EUR/JPY OTC</option>
-    <option>GBP/JPY OTC</option>
-    <option>AUD/CAD OTC</option>
-    <option>EUR/CAD OTC</option>
-  </optgroup>
-  <optgroup label="عملات متقاطعة">
-    <option>AUD/JPY OTC</option>
-    <option>CAD/JPY OTC</option>
-    <option>CHF/JPY OTC</option>
-    <option>EUR/AUD OTC</option>
-    <option>GBP/CAD OTC</option>
-    <option>GBP/AUD OTC</option>
-    <option>NZD/JPY OTC</option>
-  </optgroup>
-  <optgroup label="كريبتو ومعادن">
-    <option>BTC/USD OTC</option>
-    <option>ETH/USD OTC</option>
-    <option>GOLD OTC</option>
-    <option>XAU/USD OTC</option>
-    <option>SILVER OTC</option>
-  </optgroup>
-  <optgroup label="أزواج غريبة">
-    <option>CHF/NOK OTC</option>
-    <option>USD/BRL OTC</option>
-    <option>USD/MXN OTC</option>
-    <option>USD/ZAR OTC</option>
-    <option>USD/TRY OTC</option>
-    <option>USD/CNH OTC</option>
-    <option>USD/DZD OTC</option>
-  </optgroup>
-</select>
+            <option value="ALL">🌐 كل الأزواج (Auto)</option>
+            <optgroup label="عملات رئيسية OTC">
+              <option>EUR/USD OTC</option>
+              <option>GBP/USD OTC</option>
+              <option>USD/JPY OTC</option>
+              <option>USD/CHF OTC</option>
+              <option>USD/CAD OTC</option>
+              <option>AUD/USD OTC</option>
+              <option>NZD/USD OTC</option>
+              <option>EUR/GBP OTC</option>
+              <option>EUR/JPY OTC</option>
+              <option>GBP/JPY OTC</option>
+              <option>AUD/CAD OTC</option>
+              <option>EUR/CAD OTC</option>
+            </optgroup>
+            <optgroup label="عملات متقاطعة">
+              <option>AUD/JPY OTC</option>
+              <option>CAD/JPY OTC</option>
+              <option>CHF/JPY OTC</option>
+              <option>EUR/AUD OTC</option>
+              <option>GBP/CAD OTC</option>
+              <option>GBP/AUD OTC</option>
+              <option>NZD/JPY OTC</option>
+            </optgroup>
+            <optgroup label="كريبتو ومعادن">
+              <option>BTC/USD OTC</option>
+              <option>ETH/USD OTC</option>
+              <option>GOLD OTC</option>
+              <option>XAU/USD OTC</option>
+              <option>SILVER OTC</option>
+            </optgroup>
+            <optgroup label="أزواج غريبة">
+              <option>CHF/NOK OTC</option>
+              <option>USD/BRL OTC</option>
+              <option>USD/MXN OTC</option>
+              <option>USD/ZAR OTC</option>
+              <option>USD/TRY OTC</option>
+              <option>USD/CNH OTC</option>
+              <option>USD/DZD OTC</option>
+            </optgroup>
+          </select>
         </div>
         <div style="flex:1;">
           <small style="color:var(--muted);">الاستراتيجية</small>
@@ -123,7 +159,6 @@
       </div>
     </div>
 
-    <!-- قسم رفع الصورة + التقاط الشاشة -->
     <div class="card">
       <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
         <button class="btn btn-screen" style="flex:1; min-width:120px;" onclick="captureScreen()">🖥️ التقاط الشاشة تلقائياً</button>
@@ -142,7 +177,6 @@
       </div>
     </div>
 
-    <!-- قسم CSV -->
     <div class="card">
       <small style="color:var(--muted);">أو الصق أسعار الشموع (Open,High,Low,Close)</small>
       <textarea id="csv-input" placeholder="1.0900,1.0905,1.0898,1.0902&#10;..."></textarea>
@@ -157,6 +191,7 @@
       <div class="prediction-title" id="prediction-title">WAIT</div>
       <div class="sub-text" id="confidence-label">الثقة: 0%</div>
       <div class="reasons" id="reasons"></div>
+      <div class="sub-text" id="result-status" style="margin-top:8px; font-weight:bold;"></div>
     </div>
 
     <div class="action-buttons">
@@ -169,6 +204,26 @@
 
 <script>
   let uploadedImage = null;
+  let pendingSignal = null; // { pair, decision, entryPrice, expirySec, deadline }
+
+  // ============ إحصائيات Win/Loss ============
+  let stats = JSON.parse(localStorage.getItem("chartvision_stats") || "null") || { win: 0, loss: 0 };
+  function saveStats() {
+    localStorage.setItem("chartvision_stats", JSON.stringify(stats));
+  }
+  function updateStatsUI() {
+    document.getElementById("stat-win").innerText = stats.win;
+    document.getElementById("stat-loss").innerText = stats.loss;
+    const total = stats.win + stats.loss;
+    const acc = total > 0 ? Math.round((stats.win / total) * 100) : 0;
+    document.getElementById("stat-acc").innerText = acc + "%";
+  }
+  function resetStats() {
+    if (!confirm("هل تريد تصفير عدّاد الإحصائيات؟")) return;
+    stats = { win: 0, loss: 0 };
+    saveStats();
+    updateStatsUI();
+  }
 
   // ============ المؤشرات ============
   function calcEMA(values, period) {
@@ -320,7 +375,7 @@
       }
     }
 
-    return { decision, confidence, reasons };
+    return { decision, confidence, reasons, entryPrice: pr };
   }
 
   // ============ تحليل الصور ============
@@ -416,6 +471,51 @@
     title.className = "prediction-title " + (result.decision === "CALL" ? "call" : result.decision === "PUT" ? "put" : "");
     document.getElementById("confidence-label").innerText = `الثقة: ${result.confidence}%`;
     document.getElementById("reasons").innerHTML = result.reasons.map(r => `<span class="reason-tag">${r}</span>`).join("");
+
+    // إذا كانت الإشارة CALL/PUT، احفظها لتقييمها لاحقاً
+    document.getElementById("result-status").innerText = "";
+    if (result.decision === "CALL" || result.decision === "PUT") {
+      const entry = result.entryPrice || parseFloat(document.getElementById("csv-input").value.trim().split(/\r?\n/).pop().split(",")[3]);
+      const expirySec = parseInt(expiry);
+      pendingSignal = {
+        pair,
+        decision: result.decision,
+        entryPrice: entry,
+        expirySec,
+        deadline: Date.now() + expirySec * 1000
+      };
+      document.getElementById("result-status").innerText = `⏳ جاري تقييم الإشارة خلال ${expirySec} ثانية...`;
+      // مؤقت لتقييم النتيجة عبر السعر الحقيقي
+      setTimeout(evaluatePendingSignal, expirySec * 1000 + 500);
+    }
+  }
+
+  // ============ تقييم الإشارة بعد انتهاء الـ Expiry ============
+  async function evaluatePendingSignal() {
+    if (!pendingSignal) return;
+    const sig = pendingSignal;
+    pendingSignal = null;
+    try {
+      const priceRes = await fetch("https://binaryserver.onrender.com/api/current_price", { cache: "no-store" });
+      const priceData = await priceRes.json();
+      const closePrice = priceData.price;
+      if (!closePrice || closePrice <= 0) {
+        document.getElementById("result-status").innerText = "⚠️ تعذر جلب السعر الحقيقي للتقييم.";
+        return;
+      }
+      const isWin = (sig.decision === "CALL" && closePrice > sig.entryPrice) ||
+                    (sig.decision === "PUT" && closePrice < sig.entryPrice);
+      if (isWin) stats.win++; else stats.loss++;
+      saveStats();
+      updateStatsUI();
+      document.getElementById("result-status").innerText =
+        isWin
+          ? `✅ WIN — Entry: ${sig.entryPrice} → Close: ${closePrice}`
+          : `❌ LOSS — Entry: ${sig.entryPrice} → Close: ${closePrice}`;
+      document.getElementById("result-status").style.color = isWin ? "#10b981" : "#ef4444";
+    } catch (e) {
+      document.getElementById("result-status").innerText = "⚠️ خطأ أثناء تقييم الإشارة.";
+    }
   }
 
   function analyzePrices() {
@@ -452,7 +552,6 @@
     }, 500);
   }
 
-  // ✅ التقاط الشاشة تلقائياً وتحليلها
   async function captureScreen() {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
@@ -464,7 +563,6 @@
       video.srcObject = stream;
       video.play();
       await new Promise(resolve => video.onloadedmetadata = resolve);
-      // الانتظار قليلاً لالتقاط إطار واضح
       await new Promise(resolve => setTimeout(resolve, 400));
       const canvas = document.createElement("canvas");
       canvas.width = video.videoWidth;
@@ -483,21 +581,21 @@
     }
   }
 
-  // ✅ جلب الشموع والسعر الحقيقي من السيرفر
   async function loadSample() {
     try {
       const priceRes = await fetch("https://binaryserver.onrender.com/api/current_price", { cache: "no-store" });
       const priceData = await priceRes.json();
-      if (priceData.pair) document.getElementById("pair").value = priceData.pair;
+      if (priceData.pair && document.getElementById("pair").value === "ALL") {
+        document.getElementById("pair").value = priceData.pair;
+      }
       if (priceData.price > 0) {
         document.getElementById("pair-label").innerText = `${priceData.pair} @ ${priceData.price}`;
       }
-
-      const pair = document.getElementById("pair").value;
+      const pair = document.getElementById("pair").value === "ALL" ? priceData.pair : document.getElementById("pair").value;
       const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
       const data = await res.json();
       if (!data.candles || data.candles.length < 2) {
-        alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت على المنصة وانتظر جمع 15 شمعة.");
+        alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت وانتظر جمع 15 شمعة.");
         return;
       }
       const lines = data.candles.map(c => `${c.open},${c.high},${c.low},${c.close}`);
@@ -515,12 +613,14 @@
     document.getElementById("csv-input").value = "";
     document.getElementById("preview-container").style.display = "none";
     uploadedImage = null;
+    pendingSignal = null;
     document.getElementById("prediction-title").innerText = "WAIT";
     document.getElementById("prediction-title").className = "prediction-title";
     document.getElementById("confidence-label").innerText = "الثقة: 0%";
     document.getElementById("reasons").innerHTML = "";
     document.getElementById("pair-label").innerText = "—";
     document.getElementById("expiry-label").innerText = "—";
+    document.getElementById("result-status").innerText = "";
   }
 
   document.querySelectorAll(".tf-btn").forEach(btn => {
@@ -529,6 +629,9 @@
       btn.classList.add("active");
     };
   });
+
+  // تحديث الإحصائيات عند التحميل
+  updateStatsUI();
 </script>
 </body>
 </html>
