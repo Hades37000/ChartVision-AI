@@ -65,6 +65,11 @@
   .ctrl-loss-minus { background:rgba(16,185,129,0.2); color:var(--green); }
   .ctrl-lbl { font-size:10px; font-weight:bold; color:var(--muted); }
 
+  .candles-counter {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 12px 16px; margin-bottom: 15px;
+  }
+
   .pro-toolbar { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:15px; }
   .pro-btn { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:9px 4px; font-size:10px; font-weight:bold; cursor:pointer; color:var(--text); display:flex; flex-direction:column; align-items:center; gap:4px; transition:0.2s; }
   .pro-btn:active { transform:scale(0.94); }
@@ -111,6 +116,18 @@
       <small style="color:var(--muted);">MULTI-STRATEGY ANALYZER / 01</small>
       <h2 style="margin:5px 0;">حلّل الشارت.</h2>
       <small style="color:var(--muted);">ارفع صورة الشارت أو التقطه تلقائياً لتحليل الاتجاه.</small>
+    </div>
+
+    <!-- عدّاد الشموع -->
+    <div class="candles-counter" id="candles-counter">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <span style="font-size:12px; font-weight:bold; color:var(--muted);">📊 عدّاد الشموع</span>
+        <span id="candles-count-label" style="font-size:13px; font-weight:900; color:var(--green);">0 / 40</span>
+      </div>
+      <div style="width:100%; height:8px; background:var(--bg); border-radius:6px; overflow:hidden;">
+        <div id="candles-progress-bar" style="height:100%; width:0%; background:linear-gradient(90deg,#10b981,#38bdf8); transition:width 0.4s;"></div>
+      </div>
+      <div id="candles-remaining-label" style="font-size:11px; color:var(--muted); text-align:center; margin-top:6px;">جاري الانتظار... اضغط "عيّنة بيانات" للبدء</div>
     </div>
 
     <div class="stats-box">
@@ -188,8 +205,9 @@
         </div>
       </div>
       <div>
-        <small style="color:var(--muted);">مدّة التوقّع (Expiry)</small>
+        <small style="color:var(--muted);">مدّة التوقّع (Expiry) — تشمل S5</small>
         <div class="tf-buttons" id="expiry-group">
+          <button class="tf-btn" data-exp="5">S5 (5ث)</button>
           <button class="tf-btn" data-exp="15">15s</button>
           <button class="tf-btn" data-exp="30">30s</button>
           <button class="tf-btn active" data-exp="60">1m</button>
@@ -310,6 +328,7 @@
   let lastResult = null;
   let lastIndicators = null;
   let autoRefreshTimer = null;
+  let candlesMonitorTimer = null;
   let soundEnabled = true;
   let currentLang = localStorage.getItem("chartvision_lang") || "ar";
 
@@ -326,6 +345,61 @@
     logs.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
     if (logs.length > 100) logs.pop();
     localStorage.setItem("chartvision_logs", JSON.stringify(logs));
+  }
+
+  // ============ عدّاد الشموع ============
+  function updateCandlesCounter(count) {
+    const target = 40;
+    const pct = Math.min(100, (count / target) * 100);
+    document.getElementById("candles-count-label").innerText = `${count} / ${target}`;
+    document.getElementById("candles-progress-bar").style.width = pct + "%";
+    const remaining = Math.max(0, target - count);
+    const remEl = document.getElementById("candles-remaining-label");
+    if (count >= target) {
+      remEl.innerText = "✅ اكتمل العدد! جاري تدريب الذكاء الاصطناعي...";
+      remEl.style.color = "#10b981";
+    } else if (count > 0) {
+      remEl.innerText = `⏳ باقي ${remaining} شمعة لجمعها — اضغط "عيّنة بيانات" لجلب المزيد`;
+      remEl.style.color = "#f59e0b";
+    } else {
+      remEl.innerText = "جاري الانتظار... اضغط 'عيّنة بيانات' للبدء";
+      remEl.style.color = "var(--muted)";
+    }
+  }
+
+  async function fetchCandlesCountForMonitor() {
+    try {
+      const pair = document.getElementById("pair").value;
+      let pairToUse = pair;
+      if (pair === "ALL") {
+        const lbl = document.getElementById("pair-label").innerText;
+        pairToUse = lbl.includes("@") ? lbl.split("@")[0].trim() : "EUR/USD OTC";
+      }
+      const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pairToUse)}`, { cache: "no-store" });
+      const data = await res.json();
+      const count = data.candles ? data.candles.length : 0;
+      updateCandlesCounter(count);
+      if (count >= 40 && !aiTrained) {
+        const lines = data.candles.map(c => `${c.open},${c.high},${c.low},${c.close}`);
+        document.getElementById("csv-input").value = lines.join("\n");
+        trainAIModel(true);
+      }
+      return count;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function startCandlesMonitor() {
+    if (candlesMonitorTimer) clearInterval(candlesMonitorTimer);
+    candlesMonitorTimer = setInterval(fetchCandlesCountForMonitor, 5000);
+    fetchCandlesCountForMonitor();
+  }
+  function stopCandlesMonitor() {
+    if (candlesMonitorTimer) {
+      clearInterval(candlesMonitorTimer);
+      candlesMonitorTimer = null;
+    }
   }
 
   // ============ الذكاء الاصطناعي ============
@@ -983,6 +1057,8 @@
       const data = await res.json();
       if (!data.candles || data.candles.length < 2) {
         alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت وانتظر جمع 40 شمعة.");
+        updateCandlesCounter(0);
+        startCandlesMonitor();
         return;
       }
       const lines = data.candles.map(c => `${c.open},${c.high},${c.low},${c.close}`);
@@ -992,9 +1068,12 @@
       document.getElementById("csv-input").value = lines.join("\n");
       analyzePrices();
 
-      // تدريب AI تلقائياً إذا كان هناك 40 شمعة أو أكثر
-      if (data.candles.length >= 40) {
-        setTimeout(() => { trainAIModel(true); }, 600);
+      updateCandlesCounter(data.candles.length);
+      if (data.candles.length < 40) {
+        startCandlesMonitor();
+      } else {
+        stopCandlesMonitor();
+        if (!aiTrained) setTimeout(() => { trainAIModel(true); }, 600);
       }
     } catch (e) {
       alert("❌ تعذر جلب البيانات من السيرفر.");
@@ -1158,6 +1237,7 @@
 
   // ============ تهيئة ============
   updateStatsUI();
+  startCandlesMonitor();
   logAction("تشغيل التطبيق");
 
   window.addEventListener("load", () => {
