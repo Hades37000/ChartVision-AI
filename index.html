@@ -48,8 +48,8 @@
     background:linear-gradient(135deg,#0f172a,#131826);
     border:1px solid #1e293b; border-radius:16px;
     padding:14px; margin-bottom:15px;
-    display:flex; justify-content:space-between; align-items:center;
   }
+  .stats-top { display:flex; justify-content:space-between; align-items:center; }
   .stats-item { text-align:center; flex:1; }
   .stats-item .num { font-size:22px; font-weight:900; }
   .stats-item .lbl { font-size:10px; color:var(--muted); }
@@ -61,6 +61,27 @@
     border:1px solid rgba(239,68,68,0.4);
     border-radius:8px; padding:6px 10px; font-size:10px; font-weight:bold; cursor:pointer;
   }
+  .stats-controls {
+    display:flex; justify-content:space-around; align-items:center;
+    margin-top:12px; gap:8px;
+  }
+  .ctrl-group {
+    display:flex; align-items:center; gap:6px;
+    background:#0d111a; border:1px solid #2a344a;
+    border-radius:10px; padding:4px 8px;
+  }
+  .ctrl-btn {
+    width:28px; height:28px; border-radius:8px; border:none;
+    font-size:16px; font-weight:bold; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    transition:0.2s;
+  }
+  .ctrl-btn:active { transform:scale(0.9); }
+  .ctrl-win-plus { background:rgba(16,185,129,0.2); color:var(--green); }
+  .ctrl-win-minus { background:rgba(239,68,68,0.2); color:var(--red); }
+  .ctrl-loss-plus { background:rgba(239,68,68,0.2); color:var(--red); }
+  .ctrl-loss-minus { background:rgba(16,185,129,0.2); color:var(--green); }
+  .ctrl-lbl { font-size:10px; font-weight:bold; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -75,21 +96,35 @@
       <small style="color:var(--muted);">ارفع صورة الشارت أو التقطه تلقائياً لتحليل الاتجاه.</small>
     </div>
 
-    <!-- عدّاد الإحصائيات -->
+    <!-- عدّاد الإحصائيات + أزرار التحكم -->
     <div class="stats-box">
-      <div class="stats-item">
-        <div class="num win-num" id="stat-win">0</div>
-        <div class="lbl">رابحة (W)</div>
+      <div class="stats-top">
+        <div class="stats-item">
+          <div class="num win-num" id="stat-win">0</div>
+          <div class="lbl">رابحة (W)</div>
+        </div>
+        <div class="stats-item">
+          <div class="num loss-num" id="stat-loss">0</div>
+          <div class="lbl">خاسرة (L)</div>
+        </div>
+        <div class="stats-item">
+          <div class="num acc-num" id="stat-acc">0%</div>
+          <div class="lbl">الدقة</div>
+        </div>
+        <button class="btn-reset-stats" onclick="resetStats()">تصفير</button>
       </div>
-      <div class="stats-item">
-        <div class="num loss-num" id="stat-loss">0</div>
-        <div class="lbl">خاسرة (L)</div>
+      <div class="stats-controls">
+        <div class="ctrl-group">
+          <button class="ctrl-btn ctrl-win-plus" onclick="adjustStat('win', 1)" title="زيادة الرابحة">+</button>
+          <span class="ctrl-lbl">W</span>
+          <button class="ctrl-btn ctrl-win-minus" onclick="adjustStat('win', -1)" title="إنقاص الرابحة">−</button>
+        </div>
+        <div class="ctrl-group">
+          <button class="ctrl-btn ctrl-loss-plus" onclick="adjustStat('loss', 1)" title="زيادة الخاسرة">+</button>
+          <span class="ctrl-lbl">L</span>
+          <button class="ctrl-btn ctrl-loss-minus" onclick="adjustStat('loss', -1)" title="إنقاص الخاسرة">−</button>
+        </div>
       </div>
-      <div class="stats-item">
-        <div class="num acc-num" id="stat-acc">0%</div>
-        <div class="lbl">الدقة</div>
-      </div>
-      <button class="btn-reset-stats" onclick="resetStats()">تصفير</button>
     </div>
 
     <div class="card">
@@ -169,6 +204,9 @@
       <input type="file" id="camera-input" accept="image/*" capture="environment" style="display:none" onchange="handleImage(this)">
       <div id="preview-container" style="display:none;">
         <img id="preview-img" class="preview-img" alt="Chart Preview">
+        <p style="font-size:10px; color:#6ee7b7; text-align:center; margin-top:6px;">
+          ✅ تم استبعاد الأزرار الجانبية والعلوية تلقائياً — تحليل الشموع فقط
+        </p>
         <button class="btn btn-scan" style="width:100%; margin-top:8px;" onclick="analyzeImage()">⚡ تحليل الصورة</button>
       </div>
       <div class="loader" id="loader">
@@ -204,25 +242,24 @@
 
 <script>
   let uploadedImage = null;
-  let pendingSignal = null; // { pair, decision, entryPrice, expirySec, deadline }
+  let pendingSignal = null;
 
   // ============ إحصائيات Win/Loss ============
   let stats = JSON.parse(localStorage.getItem("chartvision_stats") || "null") || { win: 0, loss: 0 };
-  function saveStats() {
-    localStorage.setItem("chartvision_stats", JSON.stringify(stats));
-  }
+  function saveStats() { localStorage.setItem("chartvision_stats", JSON.stringify(stats)); }
   function updateStatsUI() {
     document.getElementById("stat-win").innerText = stats.win;
     document.getElementById("stat-loss").innerText = stats.loss;
     const total = stats.win + stats.loss;
-    const acc = total > 0 ? Math.round((stats.win / total) * 100) : 0;
-    document.getElementById("stat-acc").innerText = acc + "%";
+    document.getElementById("stat-acc").innerText = (total > 0 ? Math.round((stats.win / total) * 100) : 0) + "%";
+  }
+  function adjustStat(type, delta) {
+    stats[type] = Math.max(0, stats[type] + delta);
+    saveStats(); updateStatsUI();
   }
   function resetStats() {
     if (!confirm("هل تريد تصفير عدّاد الإحصائيات؟")) return;
-    stats = { win: 0, loss: 0 };
-    saveStats();
-    updateStatsUI();
+    stats = { win: 0, loss: 0 }; saveStats(); updateStatsUI();
   }
 
   // ============ المؤشرات ============
@@ -378,7 +415,7 @@
     return { decision, confidence, reasons, entryPrice: pr };
   }
 
-  // ============ تحليل الصور ============
+  // ============ تحليل الصور مع استبعاد الأزرار ============
   function analyzeImagePixels(imgElement) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
@@ -390,10 +427,11 @@
     let greenCount = 0, redCount = 0, greenCenterSum = 0, redCenterSum = 0;
     let greenLeft = 0, greenRight = 0, redLeft = 0, redRight = 0;
 
-    const startX = Math.floor(canvas.width * 0.12);
-    const endX = Math.floor(canvas.width * 0.88);
-    const startY = Math.floor(canvas.height * 0.10);
-    const endY = Math.floor(canvas.height * 0.92);
+    // استبعاد مناطق الأزرار والواجهة
+    const startX = Math.floor(canvas.width * 0.10);
+    const endX = Math.floor(canvas.width * 0.75); // استبعاد أزرار BUY/SELL على اليمين
+    const startY = Math.floor(canvas.height * 0.15); // استبعاد الشريط العلوي
+    const endY = Math.floor(canvas.height * 0.85); // استبعاد الشريط السفلي
     const halfW = (startX + endX) / 2;
 
     for (let y = startY; y < endY; y += 3) {
@@ -472,7 +510,6 @@
     document.getElementById("confidence-label").innerText = `الثقة: ${result.confidence}%`;
     document.getElementById("reasons").innerHTML = result.reasons.map(r => `<span class="reason-tag">${r}</span>`).join("");
 
-    // إذا كانت الإشارة CALL/PUT، احفظها لتقييمها لاحقاً
     document.getElementById("result-status").innerText = "";
     if (result.decision === "CALL" || result.decision === "PUT") {
       const entry = result.entryPrice || parseFloat(document.getElementById("csv-input").value.trim().split(/\r?\n/).pop().split(",")[3]);
@@ -485,12 +522,10 @@
         deadline: Date.now() + expirySec * 1000
       };
       document.getElementById("result-status").innerText = `⏳ جاري تقييم الإشارة خلال ${expirySec} ثانية...`;
-      // مؤقت لتقييم النتيجة عبر السعر الحقيقي
       setTimeout(evaluatePendingSignal, expirySec * 1000 + 500);
     }
   }
 
-  // ============ تقييم الإشارة بعد انتهاء الـ Expiry ============
   async function evaluatePendingSignal() {
     if (!pendingSignal) return;
     const sig = pendingSignal;
@@ -506,12 +541,9 @@
       const isWin = (sig.decision === "CALL" && closePrice > sig.entryPrice) ||
                     (sig.decision === "PUT" && closePrice < sig.entryPrice);
       if (isWin) stats.win++; else stats.loss++;
-      saveStats();
-      updateStatsUI();
+      saveStats(); updateStatsUI();
       document.getElementById("result-status").innerText =
-        isWin
-          ? `✅ WIN — Entry: ${sig.entryPrice} → Close: ${closePrice}`
-          : `❌ LOSS — Entry: ${sig.entryPrice} → Close: ${closePrice}`;
+        isWin ? `✅ WIN — Entry: ${sig.entryPrice} → Close: ${closePrice}` : `❌ LOSS — Entry: ${sig.entryPrice} → Close: ${closePrice}`;
       document.getElementById("result-status").style.color = isWin ? "#10b981" : "#ef4444";
     } catch (e) {
       document.getElementById("result-status").innerText = "⚠️ خطأ أثناء تقييم الإشارة.";
@@ -630,7 +662,6 @@
     };
   });
 
-  // تحديث الإحصائيات عند التحميل
   updateStatsUI();
 </script>
 </body>
