@@ -32,7 +32,6 @@
   .prediction-title.call { color:var(--green); }
   .prediction-title.put { color:var(--red); }
   .sub-text { font-size:12px; color:var(--muted); margin-top:5px; }
-  .action-buttons { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:15px; }
   .btn { padding:12px; border-radius:10px; cursor:pointer; font-weight:bold; border:none; transition:0.2s; }
   .btn:active { transform:scale(0.97); }
   .btn-upload { background:#1e293b; color:#38bdf8; border:1px solid #38bdf8; }
@@ -49,7 +48,6 @@
   .spinner { width:40px; height:40px; border:4px solid #1e293b; border-top-color:#6366f1; border-radius:50%; animation:spin 1s linear infinite; margin:0 auto; }
   @keyframes spin { to { transform:rotate(360deg); } }
 
-  /* الإحصائيات */
   .stats-box { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:15px; }
   .stats-top { display:flex; justify-content:space-between; align-items:center; }
   .stats-item { text-align:center; flex:1; }
@@ -66,18 +64,12 @@
   .ctrl-loss-minus { background:rgba(16,185,129,0.2); color:var(--green); }
   .ctrl-lbl { font-size:10px; font-weight:bold; color:var(--muted); }
 
-  /* شريط الأدوات الإضافي */
   .pro-toolbar { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:15px; }
-  .pro-btn {
-    background:var(--card); border:1px solid var(--border); border-radius:12px;
-    padding:9px 4px; font-size:10px; font-weight:bold; cursor:pointer; color:var(--text);
-    display:flex; flex-direction:column; align-items:center; gap:4px; transition:0.2s;
-  }
+  .pro-btn { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:9px 4px; font-size:10px; font-weight:bold; cursor:pointer; color:var(--text); display:flex; flex-direction:column; align-items:center; gap:4px; transition:0.2s; }
   .pro-btn:active { transform:scale(0.94); }
   .pro-btn.active { background:rgba(16,185,129,0.18); border-color:var(--green); color:var(--green); }
   .pro-btn span.ico { font-size:16px; }
 
-  /* نافذة القص */
   .crop-modal { display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.92); z-index:9999; justify-content:center; align-items:center; flex-direction:column; padding:20px; }
   .crop-modal.active { display:flex; }
   .crop-container { position:relative; max-width:95vw; max-height:75vh; display:inline-block; border:2px solid var(--green); border-radius:8px; overflow:hidden; touch-action:none; }
@@ -90,7 +82,6 @@
   .crop-cancel { background:#334155; color:#fff; }
   .crop-hint { color:#a7f3d0; font-size:12px; margin-bottom:12px; text-align:center; }
 
-  /* نوافذ منبثقة (المؤشرات/الإحصائيات) */
   .modal { display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.75); z-index:10000; justify-content:center; align-items:center; padding:20px; }
   .modal.active { display:flex; }
   .modal-content { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:18px; max-width:420px; width:100%; max-height:80vh; overflow-y:auto; color:var(--text); }
@@ -99,14 +90,18 @@
   .ind-row span:last-child { font-weight:bold; }
   .modal-close { background:var(--red); color:#fff; border:none; border-radius:10px; padding:9px; width:100%; margin-top:12px; font-weight:bold; cursor:pointer; }
   .stat-row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); font-size:12px; }
+  .sens-btn { padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); cursor:pointer; font-weight:bold; }
+  .sens-btn.active { background:var(--purple); color:#fff; border-color:var(--purple); }
 </style>
 </head>
 <body>
   <div class="header">
     <div class="logo">ChartVision AI</div>
     <div class="header-actions">
+      <button class="top-btn" onclick="toggleLanguage()" id="lang-btn" title="اللغة">🌐</button>
       <button class="top-btn" onclick="toggleTheme()" id="theme-btn" title="تبديل الثيم">🌙</button>
       <button class="top-btn" onclick="toggleSound()" id="sound-btn" title="التنبيه الصوتي">🔔</button>
+      <button class="top-btn" onclick="openPin()" title="قفل التطبيق">🔒</button>
     </div>
   </div>
 
@@ -117,21 +112,11 @@
       <small style="color:var(--muted);">ارفع صورة الشارت أو التقطه تلقائياً لتحليل الاتجاه.</small>
     </div>
 
-    <!-- الإحصائيات -->
     <div class="stats-box">
       <div class="stats-top">
-        <div class="stats-item">
-          <div class="num win-num" id="stat-win">0</div>
-          <div class="lbl">رابحة (W)</div>
-        </div>
-        <div class="stats-item">
-          <div class="num loss-num" id="stat-loss">0</div>
-          <div class="lbl">خاسرة (L)</div>
-        </div>
-        <div class="stats-item">
-          <div class="num acc-num" id="stat-acc">0%</div>
-          <div class="lbl">الدقة</div>
-        </div>
+        <div class="stats-item"><div class="num win-num" id="stat-win">0</div><div class="lbl">رابحة (W)</div></div>
+        <div class="stats-item"><div class="num loss-num" id="stat-loss">0</div><div class="lbl">خاسرة (L)</div></div>
+        <div class="stats-item"><div class="num acc-num" id="stat-acc">0%</div><div class="lbl">الدقة</div></div>
         <button class="btn-reset-stats" onclick="resetStats()">تصفير</button>
       </div>
       <div class="stats-controls">
@@ -150,30 +135,14 @@
 
     <!-- شريط الأدوات الاحترافي -->
     <div class="pro-toolbar">
-      <button class="pro-btn" id="auto-refresh-btn" onclick="toggleAutoRefresh()">
-        <span class="ico">🔄</span> تحديث تلقائي
-      </button>
-      <button class="pro-btn" onclick="shareSignal()">
-        <span class="ico">📤</span> مشاركة
-      </button>
-      <button class="pro-btn" onclick="copyAnalysis()">
-        <span class="ico">📋</span> نسخ
-      </button>
-      <button class="pro-btn" onclick="exportCSV()">
-        <span class="ico">📥</span> تصدير CSV
-      </button>
-      <button class="pro-btn" onclick="showIndicators()">
-        <span class="ico">📊</span> المؤشرات
-      </button>
-      <button class="pro-btn" onclick="showAdvancedStats()">
-        <span class="ico">📈</span> إحصائيات
-      </button>
-      <button class="pro-btn" onclick="loadSample()">
-        <span class="ico">⚡</span> عيّنة
-      </button>
-      <button class="pro-btn" onclick="clearData()">
-        <span class="ico">🗑️</span> مسح
-      </button>
+      <button class="pro-btn" id="auto-refresh-btn" onclick="toggleAutoRefresh()"><span class="ico">🔄</span> تحديث تلقائي</button>
+      <button class="pro-btn" onclick="shareSignal()"><span class="ico">📤</span> مشاركة</button>
+      <button class="pro-btn" onclick="copyAnalysis()"><span class="ico">📋</span> نسخ</button>
+      <button class="pro-btn" onclick="exportCSV()"><span class="ico">📥</span> تصدير CSV</button>
+      <button class="pro-btn" onclick="showIndicators()"><span class="ico">📊</span> المؤشرات</button>
+      <button class="pro-btn" onclick="showAdvancedStats()"><span class="ico">📈</span> إحصائيات</button>
+      <button class="pro-btn" onclick="showDecisionExplain()"><span class="ico">🧠</span> شرح القرار</button>
+      <button class="pro-btn" onclick="openSettings()"><span class="ico">⚙️</span> إعدادات</button>
     </div>
 
     <div class="card">
@@ -259,7 +228,7 @@
       <div class="sub-text" id="result-status" style="margin-top:8px; font-weight:bold; color:#a7f3d0;"></div>
     </div>
 
-    <div class="footer-note">⚠️ أداة تحليل فني — لا تضمن الأرباح. للتجربة فقط.</div>
+    <div class="footer-note" onclick="showDisclaimer()" style="cursor:pointer;">⚠️ أداة تحليل فني — لا تضمن الأرباح. اضغط لإخلاء المسؤولية.</div>
   </div>
 
   <!-- نافذة القص -->
@@ -277,21 +246,41 @@
     </div>
   </div>
 
-  <!-- نافذة المؤشرات -->
-  <div class="modal" id="indicators-modal">
+  <!-- نوافذ منبثقة -->
+  <div class="modal" id="indicators-modal"><div class="modal-content"><div class="modal-title">📊 قيم المؤشرات الحالية</div><div id="indicators-body"></div><button class="modal-close" onclick="closeModal('indicators-modal')">إغلاق</button></div></div>
+  <div class="modal" id="stats-modal"><div class="modal-content"><div class="modal-title">📈 إحصائيات متقدمة</div><div id="stats-body"></div><button class="modal-close" onclick="closeModal('stats-modal')">إغلاق</button></div></div>
+  <div class="modal" id="decision-modal"><div class="modal-content"><div class="modal-title">🧠 شرح القرار</div><div id="decision-body"></div><button class="modal-close" onclick="closeModal('decision-modal')">إغلاق</button></div></div>
+  <div class="modal" id="settings-modal">
     <div class="modal-content">
-      <div class="modal-title">📊 قيم المؤشرات الحالية</div>
-      <div id="indicators-body"></div>
-      <button class="modal-close" onclick="closeModal('indicators-modal')">إغلاق</button>
+      <div class="modal-title">⚙️ إعدادات متقدمة</div>
+      <div class="stat-row"><span>حساسية التحليل</span></div>
+      <div style="display:flex; gap:6px; margin-bottom:12px;">
+        <button class="sens-btn" data-sens="low" onclick="setSensitivity('low')">منخفضة</button>
+        <button class="sens-btn active" data-sens="medium" onclick="setSensitivity('medium')">متوسطة</button>
+        <button class="sens-btn" data-sens="high" onclick="setSensitivity('high')">عالية</button>
+      </div>
+      <div class="stat-row"><span>الحد الأدنى للثقة</span><span id="min-conf-label">55%</span></div>
+      <input type="range" id="min-conf-slider" min="40" max="90" value="55" style="width:100%;" oninput="document.getElementById('min-conf-label').innerText=this.value+'%'; state.settings.minConfidence=+this.value; saveSettings();">
+      <div class="stat-row"><span>عدد الشموع المطلوبة</span><span id="min-candles-label">20</span></div>
+      <input type="range" id="min-candles-slider" min="10" max="40" value="20" style="width:100%;" oninput="document.getElementById('min-candles-label').innerText=this.value; state.settings.minCandles=+this.value; saveSettings();">
+      <button class="modal-close" onclick="closeModal('settings-modal')">إغلاق</button>
     </div>
   </div>
-
-  <!-- نافذة الإحصائيات المتقدمة -->
-  <div class="modal" id="stats-modal">
+  <div class="modal" id="log-modal"><div class="modal-content"><div class="modal-title">📜 سجل العمليات</div><div id="log-body" style="font-size:11px; max-height:50vh; overflow-y:auto;"></div><button class="modal-close" onclick="closeModal('log-modal')">إغلاق</button></div></div>
+  <div class="modal" id="pin-modal">
     <div class="modal-content">
-      <div class="modal-title">📈 إحصائيات متقدمة</div>
-      <div id="stats-body"></div>
-      <button class="modal-close" onclick="closeModal('stats-modal')">إغلاق</button>
+      <div class="modal-title">🔒 قفل التطبيق</div>
+      <p style="font-size:12px; text-align:center; color:var(--muted);">أدخل رمز PIN مكوناً من 4 أرقام (أو اتركه فارغاً لإلغاء القفل)</p>
+      <input type="password" id="pin-input" maxlength="4" style="width:100%; padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); text-align:center; font-size:18px; letter-spacing:8px;">
+      <button class="crop-btn crop-confirm" style="width:100%; margin-top:10px;" onclick="savePin()">حفظ</button>
+      <button class="modal-close" onclick="closeModal('pin-modal')">إلغاء</button>
+    </div>
+  </div>
+  <div class="modal" id="disclaimer-modal">
+    <div class="modal-content">
+      <div class="modal-title">⚠️ إخلاء المسؤولية</div>
+      <p style="font-size:12px; line-height:1.8;">هذا التطبيق أداة تحليل فني فقط، ولا يقدم نصائح مالية ولا يضمن أرباحاً. التداول في الخيارات الثنائية ينطوي على مخاطر عالية، وقد تخسر رأس مالك. استخدم الأداة على مسؤوليتك الشخصية، واختبرها دائماً على حساب تجريبي قبل التداول بأموال حقيقية.</p>
+      <button class="modal-close" onclick="closeModal('disclaimer-modal')">موافق</button>
     </div>
   </div>
 
@@ -304,6 +293,25 @@
   let lastIndicators = null;
   let autoRefreshTimer = null;
   let soundEnabled = true;
+  let currentLang = localStorage.getItem("chartvision_lang") || "ar";
+
+  // إعدادات متقدمة
+  let state = JSON.parse(localStorage.getItem("chartvision_state") || "null") || {
+    settings: { sensitivity: "medium", minConfidence: 55, minCandles: 20 }
+  };
+  function saveSettings() { localStorage.setItem("chartvision_state", JSON.stringify(state)); }
+
+  // إحصائيات مفصلة لكل زوج/استراتيجية
+  let detailedStats = JSON.parse(localStorage.getItem("chartvision_detailed") || "null") || {};
+  function saveDetailed() { localStorage.setItem("chartvision_detailed", JSON.stringify(detailedStats)); }
+
+  // سجل العمليات
+  let logs = JSON.parse(localStorage.getItem("chartvision_logs") || "[]");
+  function logAction(msg) {
+    logs.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
+    if (logs.length > 100) logs.pop();
+    localStorage.setItem("chartvision_logs", JSON.stringify(logs));
+  }
 
   // ============ إحصائيات Win/Loss ============
   let stats = JSON.parse(localStorage.getItem("chartvision_stats") || "null") || { win: 0, loss: 0 };
@@ -317,13 +325,15 @@
   function adjustStat(type, delta) {
     stats[type] = Math.max(0, stats[type] + delta);
     saveStats(); updateStatsUI();
+    logAction(`تعديل يدوي: ${type} ${delta > 0 ? "+1" : "-1"}`);
   }
   function resetStats() {
     if (!confirm("هل تريد تصفير عدّاد الإحصائيات؟")) return;
     stats = { win: 0, loss: 0 }; saveStats(); updateStatsUI();
+    logAction("تصفير العدّاد");
   }
 
-  // ============ الثيم والصوت ============
+  // ============ الثيم واللغة والصوت ============
   function toggleTheme() {
     document.body.classList.toggle("light");
     const isLight = document.body.classList.contains("light");
@@ -351,6 +361,17 @@
       g.gain.setValueAtTime(0.18, ctx.currentTime);
       osc.start(); osc.stop(ctx.currentTime + 0.25);
     } catch (e) {}
+  }
+  function toggleLanguage() {
+    currentLang = currentLang === "ar" ? "en" : "ar";
+    localStorage.setItem("chartvision_lang", currentLang);
+    document.getElementById("html-root").dir = currentLang === "ar" ? "rtl" : "ltr";
+    document.getElementById("lang-btn").innerText = currentLang === "ar" ? "🌐" : "🌐";
+    logAction(`تغيير اللغة إلى ${currentLang}`);
+    // يمكنك هنا استبدال النصوص إن أردت، حالياً يغير الاتجاه فقط.
+  }
+  if (currentLang === "en") {
+    document.getElementById("html-root").dir = "ltr";
   }
 
   // ============ المؤشرات ============
@@ -411,7 +432,8 @@
   // ============ محرك الاستراتيجيات ============
   function analyzeCandles(candles, strategy, pair) {
     const n = candles.length;
-    if (n < 20) return { decision: "WAIT", confidence: 0, reasons: ["تحتاج 20 شمعة على الأقل"] };
+    const minC = state.settings.minCandles || 20;
+    if (n < minC) return { decision: "WAIT", confidence: 0, reasons: [`تحتاج ${minC} شمعة على الأقل`] };
 
     const closes = candles.map(c => c.close);
     const ema50 = calcEMA(closes, Math.min(50, n));
@@ -485,15 +507,18 @@
       return { decision: "WAIT", confidence: 0, reasons: ["تقلب منخفض جداً — يُفضل الانتظار"] };
     }
 
+    const sensFactor = state.settings.sensitivity === "low" ? 8 : state.settings.sensitivity === "high" ? 4 : 6;
+    const minScore = state.settings.sensitivity === "low" ? 7 : state.settings.sensitivity === "high" ? 5 : 6;
+    const minConf = state.settings.minConfidence || 55;
+
     let decision = "WAIT", confidence = 0, reasons = [];
-    const minScore = strategy === "MEDO_ALL" ? 5 : 6;
     if (bullScore >= minScore && bullReasons.length >= 2) {
       decision = "CALL";
-      confidence = Math.min(95, 55 + (bullScore - minScore) * 6);
+      confidence = Math.min(95, 55 + (bullScore - minScore) * sensFactor);
       reasons = bullReasons.slice(0, 4);
     } else if (bearScore >= minScore && bearReasons.length >= 2) {
       decision = "PUT";
-      confidence = Math.min(95, 55 + (bearScore - minScore) * 6);
+      confidence = Math.min(95, 55 + (bearScore - minScore) * sensFactor);
       reasons = bearReasons.slice(0, 4);
     } else {
       if (bullScore > bearScore) {
@@ -508,7 +533,13 @@
       }
     }
 
-    return { decision, confidence, reasons, entryPrice: pr };
+    if (confidence < minConf && decision !== "WAIT") {
+      decision = "WAIT";
+      confidence = 45;
+      reasons = [`الثقة (${confidence}%) أقل من الحد الأدنى (${minConf}%)`];
+    }
+
+    return { decision, confidence, reasons, entryPrice: pr, bullScore, bearScore };
   }
 
   // ============ تحليل الصور ============
@@ -630,6 +661,14 @@
                     (sig.decision === "PUT" && closePrice < sig.entryPrice);
       if (isWin) stats.win++; else stats.loss++;
       saveStats(); updateStatsUI();
+
+      // إحصائيات مفصلة لكل زوج
+      const key = sig.pair;
+      if (!detailedStats[key]) detailedStats[key] = { win: 0, loss: 0 };
+      if (isWin) detailedStats[key].win++; else detailedStats[key].loss++;
+      saveDetailed();
+      logAction(`${sig.decision} ${sig.pair} → ${isWin ? "WIN" : "LOSS"}`);
+
       document.getElementById("result-status").innerText =
         isWin ? `✅ WIN — Entry: ${sig.entryPrice} → Close: ${closePrice}` : `❌ LOSS — Entry: ${sig.entryPrice} → Close: ${closePrice}`;
       document.getElementById("result-status").style.color = isWin ? "#10b981" : "#ef4444";
@@ -641,10 +680,12 @@
   function analyzePrices() {
     const text = document.getElementById("csv-input").value;
     const candles = parseCSV(text);
-    if (candles.length < 20) { alert("⚠️ أدخل 20 شمعة على الأقل (Open,High,Low,Close)"); return; }
+    const minC = state.settings.minCandles || 20;
+    if (candles.length < minC) { alert(`⚠️ أدخل ${minC} شمعة على الأقل`); return; }
     const strategy = document.getElementById("strategy").value;
     const pair = document.getElementById("pair").value;
-    showResult(analyzeCandles(candles, strategy, pair));
+    const result = analyzeCandles(candles, strategy, pair);
+    showResult(result);
   }
 
   // ============ نافذة القص ============
@@ -656,7 +697,6 @@
     modal.classList.add("active");
 
     cropImage.onload = () => {
-      const container = document.getElementById("crop-container");
       const selection = document.getElementById("crop-selection");
       const rect = cropImage.getBoundingClientRect();
       cropRect = { x: 0, y: rect.height * 0.12, w: rect.width * 0.7, h: rect.height * 0.7 };
@@ -667,37 +707,28 @@
     };
     setupCropDrag();
   }
-
   function cancelCrop() {
     document.getElementById("crop-modal").classList.remove("active");
     fullScreenImage = null;
   }
-
   function confirmCrop() {
     if (!fullScreenImage) return;
     const cropImage = document.getElementById("crop-image");
     const displayRect = cropImage.getBoundingClientRect();
     const scaleX = fullScreenImage.naturalWidth / displayRect.width;
     const scaleY = fullScreenImage.naturalHeight / displayRect.height;
-
-    const sx = cropRect.x * scaleX;
-    const sy = cropRect.y * scaleY;
-    const sw = cropRect.w * scaleX;
-    const sh = cropRect.h * scaleY;
-
+    const sx = cropRect.x * scaleX, sy = cropRect.y * scaleY;
+    const sw = cropRect.w * scaleX, sh = cropRect.h * scaleY;
     const canvas = document.createElement("canvas");
-    canvas.width = sw;
-    canvas.height = sh;
+    canvas.width = sw; canvas.height = sh;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(fullScreenImage, sx, sy, sw, sh, 0, 0, sw, sh);
-
     const croppedDataUrl = canvas.toDataURL("image/jpeg", 0.9);
     const previewImg = document.getElementById("preview-img");
     previewImg.src = croppedDataUrl;
     document.getElementById("preview-container").style.display = "block";
     uploadedImage = previewImg;
     document.getElementById("crop-modal").classList.remove("active");
-
     document.getElementById("loader").classList.add("active");
     setTimeout(() => {
       const result = analyzeImagePixels(previewImg);
@@ -705,14 +736,11 @@
       showResult(result);
     }, 400);
   }
-
   function setupCropDrag() {
     const selection = document.getElementById("crop-selection");
     const handle = document.getElementById("crop-handle");
     const container = document.getElementById("crop-container");
-
     let mode = null, startX = 0, startY = 0, origRect = null;
-
     selection.addEventListener("mousedown", (e) => {
       if (e.target === handle) return;
       mode = "move"; startX = e.clientX; startY = e.clientY; origRect = { ...cropRect };
@@ -737,7 +765,7 @@
       selection.style.height = cropRect.h + "px";
     });
     window.addEventListener("mouseup", () => { mode = null; });
-
+    // دعم اللمس
     selection.addEventListener("touchstart", (e) => {
       if (e.target === handle) return;
       mode = "move"; startX = e.touches[0].clientX; startY = e.touches[0].clientY; origRect = { ...cropRect };
@@ -776,7 +804,6 @@
     reader.readAsDataURL(file);
     input.value = "";
   }
-
   function analyzeImage() {
     if (!uploadedImage) return;
     document.getElementById("loader").classList.add("active");
@@ -786,24 +813,20 @@
       showResult(result);
     }, 500);
   }
-
   async function captureScreen() {
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        alert("⚠️ متصفحك لا يدعم التقاط الشاشة. جرّب Chrome أو Edge.");
+        alert("⚠️ متصفحك لا يدعم التقاط الشاشة.");
         return;
       }
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: "always" }, audio: false });
       const video = document.createElement("video");
-      video.srcObject = stream;
-      video.play();
+      video.srcObject = stream; video.play();
       await new Promise(resolve => video.onloadedmetadata = resolve);
       await new Promise(resolve => setTimeout(resolve, 400));
       const canvas = document.createElement("canvas");
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
       stream.getTracks().forEach(t => t.stop());
       const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
       const img = new Image();
@@ -814,7 +837,6 @@
     }
   }
 
-  // ============ جلب البيانات الحقيقية ============
   async function loadSample() {
     try {
       const priceRes = await fetch("https://binaryserver.onrender.com/api/current_price", { cache: "no-store" });
@@ -839,7 +861,7 @@
       document.getElementById("csv-input").value = lines.join("\n");
       analyzePrices();
     } catch (e) {
-      alert("❌ تعذر جلب البيانات من السيرفر. تأكد من أن البوت يعمل وأن Render مستيقظ.");
+      alert("❌ تعذر جلب البيانات من السيرفر.");
     }
   }
 
@@ -872,12 +894,13 @@
       clearInterval(autoRefreshTimer);
       autoRefreshTimer = null;
       btn.classList.remove("active");
+      logAction("إيقاف التحديث التلقائي");
     } else {
       autoRefreshTimer = setInterval(() => { loadSample(); }, 30000);
       btn.classList.add("active");
+      logAction("تشغيل التحديث التلقائي كل 30 ثانية");
     }
   }
-
   function shareSignal() {
     if (!lastResult) { alert("لا توجد إشارة للمشاركة."); return; }
     const pair = document.getElementById("pair").value;
@@ -888,14 +911,12 @@
       navigator.clipboard.writeText(text).then(() => alert("✅ تم نسخ الإشارة إلى الحافظة."));
     }
   }
-
   function copyAnalysis() {
     if (!lastResult) { alert("لا يوجد تحليل لنسخه."); return; }
     const pair = document.getElementById("pair").value;
     const text = `ChartVision AI\nالزوج: ${pair}\nالإشارة: ${lastResult.decision}\nالثقة: ${lastResult.confidence}%\nالأسباب: ${lastResult.reasons.join(" + ")}`;
     navigator.clipboard.writeText(text).then(() => alert("✅ تم نسخ التحليل."));
   }
-
   function exportCSV() {
     const text = document.getElementById("csv-input").value.trim();
     if (!text) { alert("لا توجد بيانات لتصديرها."); return; }
@@ -905,9 +926,8 @@
     link.download = "chartvision_candles.csv";
     link.click();
   }
-
   function showIndicators() {
-    if (!lastIndicators) { alert("لا توجد مؤشرات محسوبة بعد. اضغط 'عيّنة' أو 'تحليل الأسعار' أولاً."); return; }
+    if (!lastIndicators) { alert("لا توجد مؤشرات محسوبة بعد. اضغط 'عيّنة' أولاً."); return; }
     const body = document.getElementById("indicators-body");
     body.innerHTML = `
       <div class="ind-row"><span>السعر الحالي</span><span>${lastIndicators.price}</span></div>
@@ -918,11 +938,17 @@
     `;
     document.getElementById("indicators-modal").classList.add("active");
   }
-
   function showAdvancedStats() {
     const total = stats.win + stats.loss;
     const acc = total > 0 ? ((stats.win / total) * 100).toFixed(1) : "0";
     const pf = stats.loss > 0 ? (stats.win / stats.loss).toFixed(2) : (stats.win > 0 ? "∞" : "0");
+    let pairRows = "";
+    for (const [pair, st] of Object.entries(detailedStats)) {
+      const t = st.win + st.loss;
+      const a = t > 0 ? ((st.win / t) * 100).toFixed(0) : "0";
+      pairRows += `<div class="stat-row"><span>${pair}</span><span>${st.win}/${t} (${a}%)</span></div>`;
+    }
+    if (!pairRows) pairRows = `<div class="stat-row"><span>لا توجد بيانات لكل زوج بعد</span><span>—</span></div>`;
     const body = document.getElementById("stats-body");
     body.innerHTML = `
       <div class="stat-row"><span>إجمالي الصفقات</span><span>${total}</span></div>
@@ -930,15 +956,79 @@
       <div class="stat-row"><span>خاسرة</span><span style="color:#ef4444;">${stats.loss}</span></div>
       <div class="stat-row"><span>نسبة الدقة</span><span>${acc}%</span></div>
       <div class="stat-row"><span>Profit Factor</span><span>${pf}</span></div>
+      <div style="margin-top:10px; font-weight:bold; color:var(--green);">دقة كل زوج:</div>
+      ${pairRows}
     `;
     document.getElementById("stats-modal").classList.add("active");
   }
-
+  function showDecisionExplain() {
+    if (!lastResult) { alert("لا توجد إشارة لشرحها."); return; }
+    const body = document.getElementById("decision-body");
+    body.innerHTML = `
+      <div class="stat-row"><span>القرار</span><span>${lastResult.decision}</span></div>
+      <div class="stat-row"><span>نسبة الثقة</span><span>${lastResult.confidence}%</span></div>
+      <div class="stat-row"><span>النقاط الشرائية</span><span>${lastResult.bullScore ?? "—"}</span></div>
+      <div class="stat-row"><span>النقاط البيعية</span><span>${lastResult.bearScore ?? "—"}</span></div>
+      <div style="margin-top:10px; font-weight:bold; color:var(--green);">الأسباب:</div>
+      ${lastResult.reasons.map(r => `<div class="stat-row"><span>${r}</span><span></span></div>`).join("")}
+    `;
+    document.getElementById("decision-modal").classList.add("active");
+  }
+  function openSettings() {
+    document.getElementById("min-conf-slider").value = state.settings.minConfidence;
+    document.getElementById("min-conf-label").innerText = state.settings.minConfidence + "%";
+    document.getElementById("min-candles-slider").value = state.settings.minCandles;
+    document.getElementById("min-candles-label").innerText = state.settings.minCandles;
+    document.querySelectorAll(".sens-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.sens === state.settings.sensitivity);
+    });
+    document.getElementById("settings-modal").classList.add("active");
+  }
+  function setSensitivity(sens) {
+    state.settings.sensitivity = sens;
+    saveSettings();
+    document.querySelectorAll(".sens-btn").forEach(b => b.classList.toggle("active", b.dataset.sens === sens));
+    logAction(`تغيير الحساسية إلى ${sens}`);
+  }
+  function openPin() {
+    document.getElementById("pin-input").value = "";
+    document.getElementById("pin-modal").classList.add("active");
+  }
+  function savePin() {
+    const pin = document.getElementById("pin-input").value;
+    if (pin === "") {
+      localStorage.removeItem("chartvision_pin");
+      alert("✅ تم إلغاء القفل.");
+    } else if (/^\d{4}$/.test(pin)) {
+      localStorage.setItem("chartvision_pin", pin);
+      alert("✅ تم تفعيل القفل برمز PIN.");
+    } else {
+      alert("⚠️ يجب أن يكون الرمز 4 أرقام.");
+      return;
+    }
+    document.getElementById("pin-modal").classList.remove("active");
+  }
+  function showDisclaimer() {
+    document.getElementById("disclaimer-modal").classList.add("active");
+  }
   function closeModal(id) {
     document.getElementById(id).classList.remove("active");
   }
 
+  // ============ تهيئة ============
   updateStatsUI();
+  logAction("تشغيل التطبيق");
+
+  // قفل عند التحميل إذا كان PIN مفعل
+  window.addEventListener("load", () => {
+    const pin = localStorage.getItem("chartvision_pin");
+    if (pin) {
+      const entered = prompt("🔒 أدخل رمز PIN:");
+      if (entered !== pin) {
+        document.body.innerHTML = "<div style='text-align:center; padding:50px; color:#ef4444; font-size:18px;'>⛔ تم قفل التطبيق. أعد تحميل الصفحة وأدخل الرمز الصحيح.</div>";
+      }
+    }
+  });
 </script>
 </body>
 </html>
