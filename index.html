@@ -32,6 +32,7 @@
   .btn-upload { background:#1e293b; color:#38bdf8; border:1px solid #38bdf8; }
   .btn-scan { background:var(--purple); color:#fff; }
   .btn-camera { background:#0f766e; color:#fff; }
+  .btn-screen { background:linear-gradient(135deg,#f59e0b,#d97706); color:#fff; border:none; }
   .reasons { text-align:right; font-size:12px; margin-top:10px; line-height:1.8; }
   .reason-tag { display:inline-block; background:rgba(16,185,129,0.15); color:#6ee7b7; border:1px solid rgba(16,185,129,0.3); border-radius:6px; padding:2px 8px; margin:2px; }
   .preview-img { width:100%; border-radius:10px; margin-top:10px; max-height:200px; object-fit:contain; background:#000; }
@@ -52,7 +53,7 @@
     <div style="text-align:center; margin-bottom:15px;">
       <small style="color:#6b7280;">MULTI-STRATEGY ANALYZER / 01</small>
       <h2 style="margin:5px 0;">حلّل الشارت.</h2>
-      <small style="color:var(--muted);">ارفع صورة الشارت أو اضغط "عيّنة بيانات" لجلب الشموع الحقيقية.</small>
+      <small style="color:var(--muted);">ارفع صورة الشارت أو التقطه تلقائياً لتحليل الاتجاه.</small>
     </div>
 
     <div class="card">
@@ -85,10 +86,12 @@
       </div>
     </div>
 
+    <!-- قسم رفع الصورة + التقاط الشاشة -->
     <div class="card">
-      <div style="display:flex; gap:8px; margin-bottom:10px;">
-        <button class="btn btn-upload" style="flex:1;" onclick="document.getElementById('file-input').click()">📷 صورة الشارت</button>
-        <button class="btn btn-camera" style="flex:1;" onclick="document.getElementById('camera-input').click()">⛶ التقاط الشارت</button>
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <button class="btn btn-screen" style="flex:1; min-width:120px;" onclick="captureScreen()">🖥️ التقاط الشاشة تلقائياً</button>
+        <button class="btn btn-upload" style="flex:1; min-width:100px;" onclick="document.getElementById('file-input').click()">📷 صورة الشارت</button>
+        <button class="btn btn-camera" style="flex:1; min-width:100px;" onclick="document.getElementById('camera-input').click()">⛶ التقاط الشارت</button>
       </div>
       <input type="file" id="file-input" accept="image/*" style="display:none" onchange="handleImage(this)">
       <input type="file" id="camera-input" accept="image/*" capture="environment" style="display:none" onchange="handleImage(this)">
@@ -102,6 +105,7 @@
       </div>
     </div>
 
+    <!-- قسم CSV -->
     <div class="card">
       <small style="color:var(--muted);">أو الصق أسعار الشموع (Open,High,Low,Close)</small>
       <textarea id="csv-input" placeholder="1.0900,1.0905,1.0898,1.0902&#10;..."></textarea>
@@ -129,6 +133,7 @@
 <script>
   let uploadedImage = null;
 
+  // ============ المؤشرات ============
   function calcEMA(values, period) {
     if (values.length < period) return null;
     const k = 2 / (period + 1);
@@ -183,6 +188,7 @@
     return near00 || near50;
   }
 
+  // ============ محرك الاستراتيجيات ============
   function analyzeCandles(candles, strategy, pair) {
     const n = candles.length;
     if (n < 20) return { decision: "WAIT", confidence: 0, reasons: ["تحتاج 20 شمعة على الأقل"] };
@@ -280,6 +286,7 @@
     return { decision, confidence, reasons };
   }
 
+  // ============ تحليل الصور ============
   function analyzeImagePixels(imgElement) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
@@ -408,6 +415,37 @@
     }, 500);
   }
 
+  // ✅ التقاط الشاشة تلقائياً وتحليلها
+  async function captureScreen() {
+    try {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        alert("⚠️ متصفحك لا يدعم التقاط الشاشة. جرّب Chrome أو Edge.");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { cursor: "always" }, audio: false });
+      const video = document.createElement("video");
+      video.srcObject = stream;
+      video.play();
+      await new Promise(resolve => video.onloadedmetadata = resolve);
+      // الانتظار قليلاً لالتقاط إطار واضح
+      await new Promise(resolve => setTimeout(resolve, 400));
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      stream.getTracks().forEach(t => t.stop());
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+      const img = document.getElementById("preview-img");
+      img.src = dataUrl;
+      document.getElementById("preview-container").style.display = "block";
+      uploadedImage = img;
+      img.onload = () => analyzeImage();
+    } catch (e) {
+      alert("❌ تم إلغاء التقاط الشاشة أو حدث خطأ: " + e.message);
+    }
+  }
+
   // ✅ جلب الشموع والسعر الحقيقي من السيرفر
   async function loadSample() {
     try {
@@ -419,7 +457,7 @@
       }
 
       const pair = document.getElementById("pair").value;
-const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
+      const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
       const data = await res.json();
       if (!data.candles || data.candles.length < 2) {
         alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت على المنصة وانتظر جمع 15 شمعة.");
