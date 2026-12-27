@@ -406,9 +406,9 @@
   let aiModel = null;
   let aiTrained = false;
 
-  function candlesToFeatures(candles) {
+    function candlesToFeatures(candles) {
     const features = [];
-    for (let i = 5; i < candles.length; i++) {
+    for (let i = 5; i < candles.length - 1; i++) {
       const c = candles[i];
       const prev = candles.slice(i - 5, i);
       const avgClose = prev.reduce((s, x) => s + x.close, 0) / 5;
@@ -428,6 +428,7 @@
     }
     return features;
   }
+
   function createLabels(candles) {
     const labels = [];
     for (let i = 5; i < candles.length - 1; i++) {
