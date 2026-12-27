@@ -415,38 +415,47 @@
     return { decision, confidence, reasons, entryPrice: pr };
   }
 
-  // ============ تحليل الصور مع استبعاد الأزرار ============
-  function analyzeImagePixels(imgElement) {
+  // ============ قص الصورة لاستبعاد الأزرار ============
+  function cropChartArea(imgElement) {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-    canvas.width = imgElement.naturalWidth || imgElement.width;
-    canvas.height = imgElement.naturalHeight || imgElement.height;
-    ctx.drawImage(imgElement, 0, 0, canvas.width, canvas.height);
+    const W = imgElement.naturalWidth || imgElement.width;
+    const H = imgElement.naturalHeight || imgElement.height;
 
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const cropX = Math.floor(W * 0.08);
+    const cropY = Math.floor(H * 0.12);
+    const cropW = Math.floor(W * 0.68);
+    const cropH = Math.floor(H * 0.78);
+
+    canvas.width = cropW;
+    canvas.height = cropH;
+    ctx.drawImage(imgElement, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
+    return canvas;
+  }
+
+  // ============ تحليل الصورة المقصوصة ============
+  function analyzeImagePixels(imgElement) {
+    const cropped = cropChartArea(imgElement);
+    const ctx = cropped.getContext('2d');
+    const data = ctx.getImageData(0, 0, cropped.width, cropped.height).data;
+
     let greenCount = 0, redCount = 0, greenCenterSum = 0, redCenterSum = 0;
     let greenLeft = 0, greenRight = 0, redLeft = 0, redRight = 0;
+    const halfW = cropped.width / 2;
 
-    // استبعاد مناطق الأزرار والواجهة
-    const startX = Math.floor(canvas.width * 0.10);
-    const endX = Math.floor(canvas.width * 0.75); // استبعاد أزرار BUY/SELL على اليمين
-    const startY = Math.floor(canvas.height * 0.15); // استبعاد الشريط العلوي
-    const endY = Math.floor(canvas.height * 0.85); // استبعاد الشريط السفلي
-    const halfW = (startX + endX) / 2;
-
-    for (let y = startY; y < endY; y += 3) {
-      for (let x = startX; x < endX; x += 3) {
-        const i = (y * canvas.width + x) * 4;
+    for (let y = 0; y < cropped.height; y += 3) {
+      for (let x = 0; x < cropped.width; x += 3) {
+        const i = (y * cropped.width + x) * 4;
         const r = data[i], g = data[i + 1], b = data[i + 2];
         const isGreen = g > 110 && g > r * 1.25 && g > b * 1.05;
         const isRed = r > 130 && r > g * 1.35 && r > b * 1.05;
         if (isGreen) {
           greenCount++;
-          greenCenterSum += (canvas.height - y);
+          greenCenterSum += (cropped.height - y);
           if (x < halfW) greenLeft++; else greenRight++;
         } else if (isRed) {
           redCount++;
-          redCenterSum += (canvas.height - y);
+          redCenterSum += (cropped.height - y);
           if (x < halfW) redLeft++; else redRight++;
         }
       }
@@ -454,7 +463,7 @@
 
     const total = greenCount + redCount;
     if (total < 30) {
-      return { decision: "WAIT", confidence: 0, reasons: ["لم يتم اكتشاف شموع كافية في الصورة."] };
+      return { decision: "WAIT", confidence: 0, reasons: ["لم يتم اكتشاف شموع كافية في منطقة الشارت."] };
     }
 
     const greenRatio = greenCount / total;
@@ -578,6 +587,9 @@
     if (!uploadedImage) return;
     document.getElementById("loader").classList.add("active");
     setTimeout(() => {
+      const cropped = cropChartArea(uploadedImage);
+      const croppedImg = document.getElementById("preview-img");
+      croppedImg.src = cropped.toDataURL("image/jpeg", 0.9);
       const result = analyzeImagePixels(uploadedImage);
       document.getElementById("loader").classList.remove("active");
       showResult(result);
