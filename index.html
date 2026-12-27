@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ChartVision AI • Multi-Strategy Analyzer</title>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
 <style>
   :root {
     --bg: #0b0e17; --card: #131826; --border: #232d42;
@@ -133,7 +134,7 @@
       </div>
     </div>
 
-    <!-- شريط الأدوات الاحترافي -->
+    <!-- شريط الأدوات -->
     <div class="pro-toolbar">
       <button class="pro-btn" id="auto-refresh-btn" onclick="toggleAutoRefresh()"><span class="ico">🔄</span> تحديث تلقائي</button>
       <button class="pro-btn" onclick="shareSignal()"><span class="ico">📤</span> مشاركة</button>
@@ -143,6 +144,10 @@
       <button class="pro-btn" onclick="showAdvancedStats()"><span class="ico">📈</span> إحصائيات</button>
       <button class="pro-btn" onclick="showDecisionExplain()"><span class="ico">🧠</span> شرح القرار</button>
       <button class="pro-btn" onclick="openSettings()"><span class="ico">⚙️</span> إعدادات</button>
+      <button class="pro-btn" id="ai-train-btn" onclick="trainAIModel()"><span class="ico">🧠</span> تدريب AI</button>
+      <button class="pro-btn" onclick="showAIPrediction()"><span class="ico">🔮</span> توقع AI</button>
+      <button class="pro-btn" onclick="showLogs()"><span class="ico">📜</span> السجل</button>
+      <button class="pro-btn" onclick="showDisclaimer()"><span class="ico">⚠️</span> إخلاء مسؤولية</button>
     </div>
 
     <div class="card">
@@ -228,7 +233,7 @@
       <div class="sub-text" id="result-status" style="margin-top:8px; font-weight:bold; color:#a7f3d0;"></div>
     </div>
 
-    <div class="footer-note" onclick="showDisclaimer()" style="cursor:pointer;">⚠️ أداة تحليل فني — لا تضمن الأرباح. اضغط لإخلاء المسؤولية.</div>
+    <div class="footer-note">⚠️ أداة تحليل فني — لا تضمن الأرباح. اضغط لإخلاء المسؤولية.</div>
   </div>
 
   <!-- نافذة القص -->
@@ -246,7 +251,7 @@
     </div>
   </div>
 
-  <!-- نوافذ منبثقة -->
+  <!-- النوافذ المنبثقة -->
   <div class="modal" id="indicators-modal"><div class="modal-content"><div class="modal-title">📊 قيم المؤشرات الحالية</div><div id="indicators-body"></div><button class="modal-close" onclick="closeModal('indicators-modal')">إغلاق</button></div></div>
   <div class="modal" id="stats-modal"><div class="modal-content"><div class="modal-title">📈 إحصائيات متقدمة</div><div id="stats-body"></div><button class="modal-close" onclick="closeModal('stats-modal')">إغلاق</button></div></div>
   <div class="modal" id="decision-modal"><div class="modal-content"><div class="modal-title">🧠 شرح القرار</div><div id="decision-body"></div><button class="modal-close" onclick="closeModal('decision-modal')">إغلاق</button></div></div>
@@ -283,6 +288,13 @@
       <button class="modal-close" onclick="closeModal('disclaimer-modal')">موافق</button>
     </div>
   </div>
+  <div class="modal" id="ai-modal">
+    <div class="modal-content">
+      <div class="modal-title">🔮 توقع الذكاء الاصطناعي</div>
+      <div id="ai-body"></div>
+      <button class="modal-close" onclick="closeModal('ai-modal')">إغلاق</button>
+    </div>
+  </div>
 
 <script>
   let uploadedImage = null;
@@ -295,17 +307,14 @@
   let soundEnabled = true;
   let currentLang = localStorage.getItem("chartvision_lang") || "ar";
 
-  // إعدادات متقدمة
   let state = JSON.parse(localStorage.getItem("chartvision_state") || "null") || {
     settings: { sensitivity: "medium", minConfidence: 55, minCandles: 20 }
   };
   function saveSettings() { localStorage.setItem("chartvision_state", JSON.stringify(state)); }
 
-  // إحصائيات مفصلة لكل زوج/استراتيجية
   let detailedStats = JSON.parse(localStorage.getItem("chartvision_detailed") || "null") || {};
   function saveDetailed() { localStorage.setItem("chartvision_detailed", JSON.stringify(detailedStats)); }
 
-  // سجل العمليات
   let logs = JSON.parse(localStorage.getItem("chartvision_logs") || "[]");
   function logAction(msg) {
     logs.unshift(`[${new Date().toLocaleTimeString()}] ${msg}`);
@@ -313,7 +322,105 @@
     localStorage.setItem("chartvision_logs", JSON.stringify(logs));
   }
 
-  // ============ إحصائيات Win/Loss ============
+  // ============ الذكاء الاصطناعي ============
+  let aiModel = null;
+  let aiTrained = false;
+  let lastAIPrediction = null;
+
+  function candlesToFeatures(candles) {
+    const features = [];
+    for (let i = 5; i < candles.length; i++) {
+      const c = candles[i];
+      const prev = candles.slice(i - 5, i);
+      const avgClose = prev.reduce((s, x) => s + x.close, 0) / 5;
+      const avgVol = prev.reduce((s, x) => s + (x.high - x.low), 0) / 5;
+      const body = c.close - c.open;
+      const upperWick = c.high - Math.max(c.open, c.close);
+      const lowerWick = Math.min(c.open, c.close) - c.low;
+      const range = (c.high - c.low) || 1e-6;
+      features.push([
+        (c.close - avgClose) / avgClose,
+        body / range,
+        upperWick / range,
+        lowerWick / range,
+        (c.high - c.low) / avgVol,
+        c.close > c.open ? 1 : 0
+      ]);
+    }
+    return features;
+  }
+  function createLabels(candles) {
+    const labels = [];
+    for (let i = 5; i < candles.length - 1; i++) {
+      labels.push(candles[i + 1].close > candles[i].close ? 1 : 0);
+    }
+    return labels;
+  }
+  async function trainAIModel() {
+    if (typeof tf === "undefined") { alert("⚠️ مكتبة TensorFlow.js لم تُحمّل. تحقق من اتصالك بالإنترنت."); return; }
+    const text = document.getElementById("csv-input").value.trim();
+    const candles = parseCSV(text);
+    if (candles.length < 40) {
+      alert("⚠️ تحتاج 40 شمعة على الأقل لتدريب نموذج AI. اضغط 'عيّنة بيانات' أولاً.");
+      return;
+    }
+    document.getElementById("ai-train-btn").classList.add("active");
+    logAction("بدء تدريب نموذج AI...");
+    try {
+      const features = candlesToFeatures(candles);
+      const labels = createLabels(candles);
+      const xs = tf.tensor2d(features);
+      const ys = tf.tensor2d(labels, [labels.length, 1]);
+
+      aiModel = tf.sequential();
+      aiModel.add(tf.layers.dense({ units: 16, activation: "relu", inputShape: [6] }));
+      aiModel.add(tf.layers.dense({ units: 8, activation: "relu" }));
+      aiModel.add(tf.layers.dense({ units: 1, activation: "sigmoid" }));
+      aiModel.compile({ optimizer: "adam", loss: "binaryCrossentropy", metrics: ["accuracy"] });
+
+      await aiModel.fit(xs, ys, { epochs: 30, batchSize: 8, verbose: 0 });
+      xs.dispose(); ys.dispose();
+      aiTrained = true;
+      logAction("✅ تم تدريب نموذج AI بنجاح.");
+      alert("✅ تم تدريب الذكاء الاصطناعي. اضغط '🔮 توقع AI' لرؤية النتيجة.");
+    } catch (e) {
+      alert("❌ فشل التدريب: " + e.message);
+    }
+    document.getElementById("ai-train-btn").classList.remove("active");
+  }
+  async function predictWithAI(candles) {
+    if (!aiModel || !aiTrained) return null;
+    const features = candlesToFeatures(candles);
+    if (features.length === 0) return null;
+    const lastFeature = features[features.length - 1];
+    const input = tf.tensor2d([lastFeature]);
+    const prediction = aiModel.predict(input);
+    const prob = (await prediction.data())[0];
+    input.dispose(); prediction.dispose();
+    return {
+      decision: prob > 0.55 ? "CALL" : prob < 0.45 ? "PUT" : "WAIT",
+      confidence: Math.round(Math.max(prob, 1 - prob) * 100),
+      rawProb: prob
+    };
+  }
+  async function showAIPrediction() {
+    if (!aiTrained) { alert("⚠️ درّب النموذج أولاً بالضغط على '🧠 تدريب AI'."); return; }
+    const candles = parseCSV(document.getElementById("csv-input").value);
+    const pred = await predictWithAI(candles);
+    if (!pred) { alert("⚠️ لا توجد بيانات كافية للتوقع."); return; }
+    lastAIPrediction = pred;
+    const body = document.getElementById("ai-body");
+    body.innerHTML = `
+      <div class="stat-row"><span>توقع AI</span><span style="color:${pred.decision === "CALL" ? "#10b981" : pred.decision === "PUT" ? "#ef4444" : "#9ca3af"}">${pred.decision}</span></div>
+      <div class="stat-row"><span>ثقة AI</span><span>${pred.confidence}%</span></div>
+      <div class="stat-row"><span>احتمال الصعود</span><span>${(pred.rawProb * 100).toFixed(1)}%</span></div>
+      <div class="stat-row"><span>احتمال الهبوط</span><span>${((1 - pred.rawProb) * 100).toFixed(1)}%</span></div>
+      <div style="margin-top:10px; font-size:11px; color:var(--muted); text-align:center;">⚠️ توقع إحصائي مبني على البيانات التاريخية، وليس ضماناً.</div>
+    `;
+    document.getElementById("ai-modal").classList.add("active");
+  }
+
+  // ============ الإحصائيات ============
   let stats = JSON.parse(localStorage.getItem("chartvision_stats") || "null") || { win: 0, loss: 0 };
   function saveStats() { localStorage.setItem("chartvision_stats", JSON.stringify(stats)); }
   function updateStatsUI() {
@@ -366,13 +473,9 @@
     currentLang = currentLang === "ar" ? "en" : "ar";
     localStorage.setItem("chartvision_lang", currentLang);
     document.getElementById("html-root").dir = currentLang === "ar" ? "rtl" : "ltr";
-    document.getElementById("lang-btn").innerText = currentLang === "ar" ? "🌐" : "🌐";
     logAction(`تغيير اللغة إلى ${currentLang}`);
-    // يمكنك هنا استبدال النصوص إن أردت، حالياً يغير الاتجاه فقط.
   }
-  if (currentLang === "en") {
-    document.getElementById("html-root").dir = "ltr";
-  }
+  if (currentLang === "en") document.getElementById("html-root").dir = "ltr";
 
   // ============ المؤشرات ============
   function calcEMA(values, period) {
@@ -642,6 +745,27 @@
       };
       document.getElementById("result-status").innerText = `⏳ جاري تقييم الإشارة خلال ${expirySec} ثانية...`;
       setTimeout(evaluatePendingSignal, expirySec * 1000 + 500);
+
+      // تصفية بواسطة AI إذا كان مدرباً
+      if (aiTrained) {
+        const candles = parseCSV(document.getElementById("csv-input").value);
+        predictWithAI(candles).then(aiPred => {
+          if (!aiPred) return;
+          const conflict = (result.decision === "CALL" && aiPred.decision === "PUT") ||
+                           (result.decision === "PUT" && aiPred.decision === "CALL");
+          if (conflict || aiPred.confidence < 60) {
+            document.getElementById("result-status").innerText =
+              `⚠️ تم تصفية الإشارة بواسطة AI (${aiPred.decision} @ ${aiPred.confidence}%) — يُفضل الانتظار.`;
+            document.getElementById("result-status").style.color = "#f59e0b";
+            document.getElementById("prediction-title").innerText = "WAIT";
+            document.getElementById("prediction-title").className = "prediction-title";
+          } else {
+            document.getElementById("result-status").innerText +=
+              ` | 🧠 AI يؤكد: ${aiPred.decision} (${aiPred.confidence}%)`;
+            document.getElementById("result-status").style.color = "#10b981";
+          }
+        });
+      }
     }
   }
 
@@ -662,7 +786,6 @@
       if (isWin) stats.win++; else stats.loss++;
       saveStats(); updateStatsUI();
 
-      // إحصائيات مفصلة لكل زوج
       const key = sig.pair;
       if (!detailedStats[key]) detailedStats[key] = { win: 0, loss: 0 };
       if (isWin) detailedStats[key].win++; else detailedStats[key].loss++;
@@ -695,7 +818,6 @@
     const cropImage = document.getElementById("crop-image");
     cropImage.src = img.src;
     modal.classList.add("active");
-
     cropImage.onload = () => {
       const selection = document.getElementById("crop-selection");
       const rect = cropImage.getBoundingClientRect();
@@ -765,7 +887,6 @@
       selection.style.height = cropRect.h + "px";
     });
     window.addEventListener("mouseup", () => { mode = null; });
-    // دعم اللمس
     selection.addEventListener("touchstart", (e) => {
       if (e.target === handle) return;
       mode = "move"; startX = e.touches[0].clientX; startY = e.touches[0].clientY; origRect = { ...cropRect };
@@ -1011,6 +1132,11 @@
   function showDisclaimer() {
     document.getElementById("disclaimer-modal").classList.add("active");
   }
+  function showLogs() {
+    const body = document.getElementById("log-body");
+    body.innerHTML = logs.length ? logs.map(l => `<div style="padding:4px 0; border-bottom:1px solid var(--border);">${l}</div>`).join("") : "لا توجد عمليات مسجلة.";
+    document.getElementById("log-modal").classList.add("active");
+  }
   function closeModal(id) {
     document.getElementById(id).classList.remove("active");
   }
@@ -1019,7 +1145,6 @@
   updateStatsUI();
   logAction("تشغيل التطبيق");
 
-  // قفل عند التحميل إذا كان PIN مفعل
   window.addEventListener("load", () => {
     const pin = localStorage.getItem("chartvision_pin");
     if (pin) {
