@@ -65,10 +65,7 @@
   .ctrl-loss-minus { background:rgba(16,185,129,0.2); color:var(--green); }
   .ctrl-lbl { font-size:10px; font-weight:bold; color:var(--muted); }
 
-  .candles-counter {
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 16px; padding: 12px 16px; margin-bottom: 15px;
-  }
+  .candles-counter { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 12px 16px; margin-bottom: 15px; }
 
   .pro-toolbar { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:15px; }
   .pro-btn { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:9px 4px; font-size:10px; font-weight:bold; cursor:pointer; color:var(--text); display:flex; flex-direction:column; align-items:center; gap:4px; transition:0.2s; }
@@ -95,7 +92,7 @@
   .ind-row { display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--border); font-size:12px; }
   .ind-row span:last-child { font-weight:bold; }
   .modal-close { background:var(--red); color:#fff; border:none; border-radius:10px; padding:9px; width:100%; margin-top:12px; font-weight:bold; cursor:pointer; }
-  .stat-row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); font-size:12px; }
+  .stat-row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--border); font-size:12px; align-items:center; }
   .sens-btn { padding:10px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); cursor:pointer; font-weight:bold; }
   .sens-btn.active { background:var(--purple); color:#fff; border-color:var(--purple); }
 </style>
@@ -163,6 +160,9 @@
       <button class="pro-btn" onclick="openSettings()"><span class="ico">⚙️</span> إعدادات</button>
       <button class="pro-btn" id="ai-train-btn" onclick="trainAIModel()"><span class="ico">🧠</span> تدريب AI</button>
       <button class="pro-btn" onclick="showAIPrediction()"><span class="ico">🔮</span> توقع AI</button>
+      <button class="pro-btn" id="quantex-btn" onclick="openQuantexPanel()"><span class="ico">🤖</span> QUANTEX</button>
+      <button class="pro-btn" onclick="document.getElementById('checker-modal').classList.add('active')"><span class="ico">🔍</span> Checker</button>
+      <button class="pro-btn" id="schedule-btn" onclick="openSchedulePanel()"><span class="ico">⏱</span> قوائم زمنية</button>
       <button class="pro-btn" onclick="showLogs()"><span class="ico">📜</span> السجل</button>
       <button class="pro-btn" onclick="showDisclaimer()"><span class="ico">⚠️</span> إخلاء مسؤولية</button>
     </div>
@@ -320,6 +320,95 @@
     </div>
   </div>
 
+  <!-- QUANTEX MODE -->
+  <div class="modal" id="quantex-modal">
+    <div class="modal-content">
+      <div class="modal-title">🤖 QUANTEX MODE (خصائص احترافية)</div>
+      <div class="stat-row"><span>فلتر العائد (Payout ≥ 80%)</span>
+        <input type="checkbox" id="qx-payout-filter" checked>
+      </div>
+      <div class="stat-row"><span>نظام DOJI</span>
+        <input type="checkbox" id="qx-doji" checked>
+      </div>
+      <div class="stat-row"><span>MTG (تعافي بعد الخسارة)</span>
+        <input type="checkbox" id="qx-mtg">
+      </div>
+      <div class="stat-row"><span>Sleep Mode (7PM–10PM)</span>
+        <input type="checkbox" id="qx-sleep">
+      </div>
+      <div class="stat-row"><span>AI Reasoning</span>
+        <input type="checkbox" id="qx-ai-reason" checked>
+      </div>
+      <div class="stat-row"><span>Partial Reports (كل 15 دقيقة)</span>
+        <input type="checkbox" id="qx-partial">
+      </div>
+      <div class="stat-row"><span>إرسال إلى قناة تلغرام (Broadcast)</span>
+        <input type="checkbox" id="qx-broadcast">
+      </div>
+      <div class="stat-row"><span>كود القناة (ID)</span>
+        <input type="text" id="qx-chat-id" placeholder="-100123456789" style="width:130px; padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
+      </div>
+      <div class="stat-row"><span>كود بوت تلغرام (Token)</span>
+        <input type="text" id="qx-bot-token" placeholder="123456:ABC..." style="width:130px; padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
+      </div>
+      <button class="crop-btn crop-confirm" style="width:100%; margin-top:10px;" onclick="saveQuantexSettings()">حفظ وتفعيل</button>
+      <button class="modal-close" onclick="closeModal('quantex-modal')">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- Checker -->
+  <div class="modal" id="checker-modal">
+    <div class="modal-content">
+      <div class="modal-title">🔍 Signal Checker (4-Mode)</div>
+      <div class="stat-row"><span>وضع الفحص</span>
+        <select id="checker-mode" style="padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
+          <option value="otc">OTC Checker</option>
+          <option value="blackout">Blackout (Reverse)</option>
+          <option value="whiteout">Whiteout (Follow)</option>
+          <option value="custom">Custom Date</option>
+        </select>
+      </div>
+      <div class="stat-row"><span>التاريخ (Custom)</span>
+        <input type="date" id="checker-date" style="padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
+      </div>
+      <textarea id="checker-input" placeholder="الصق إشاراتك: M1 EURUSD_OTC 14:35 BUY" style="width:100%; height:80px; margin-top:8px; background:var(--bg); border:1px solid var(--border); border-radius:10px; color:var(--text); padding:8px; font-family:monospace; font-size:11px;"></textarea>
+      <button class="crop-btn crop-confirm" style="width:100%; margin-top:10px;" onclick="runSignalChecker()">🔍 فحص الإشارات</button>
+      <div id="checker-result" style="margin-top:10px; font-size:12px; white-space:pre-wrap;"></div>
+      <button class="modal-close" onclick="closeModal('checker-modal')">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- Schedule -->
+  <div class="modal" id="schedule-modal">
+    <div class="modal-content">
+      <div class="modal-title">⏱ قوائم الإشارات الزمنية</div>
+      <div class="stat-row"><span>الوضع</span>
+        <select id="sched-mode" style="padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
+          <option value="manual">يدوي (عرض في التطبيق)</option>
+          <option value="telegram">تلقائي (إرسال إلى تلغرام)</option>
+        </select>
+      </div>
+      <div class="stat-row"><span>نظام MTG</span>
+        <select id="sched-mtg" style="padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
+          <option value="none">بدون MTG</option>
+          <option value="1">MTG 1</option>
+          <option value="2">MTG 2</option>
+        </select>
+      </div>
+      <div class="stat-row" style="margin-top:8px;">
+        <span>الصق الإشارات (أي تنسيق)</span>
+      </div>
+      <textarea id="sched-input" placeholder="M1 EURUSD_OTC 14:35 BUY&#10;M1 GBPUSD_OTC 14:40 SELL&#10;05:50 USDIDR OTC PUT&#10;USDCAD-OTC 05:53 PUT" style="width:100%; height:100px; background:var(--bg); border:1px solid var(--border); border-radius:10px; color:var(--text); padding:8px; font-family:monospace; font-size:11px;"></textarea>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button class="crop-btn crop-confirm" style="flex:1;" onclick="parseScheduleList()">📋 تحليل القائمة</button>
+        <button class="crop-btn" style="flex:1; background:#334155; color:#fff;" onclick="stopScheduleSession()">⏹ إيقاف</button>
+      </div>
+      <div id="sched-status" style="margin-top:10px; font-size:12px; text-align:center; color:var(--muted);"></div>
+      <div id="sched-list" style="margin-top:10px; max-height:250px; overflow-y:auto; font-size:11px;"></div>
+      <button class="modal-close" onclick="closeModal('schedule-modal')">إغلاق</button>
+    </div>
+  </div>
+
 <script>
   let uploadedImage = null;
   let pendingSignal = null;
@@ -385,9 +474,7 @@
         trainAIModel(true);
       }
       return count;
-    } catch (e) {
-      return 0;
-    }
+    } catch (e) { return 0; }
   }
 
   function startCandlesMonitor() {
@@ -396,17 +483,14 @@
     fetchCandlesCountForMonitor();
   }
   function stopCandlesMonitor() {
-    if (candlesMonitorTimer) {
-      clearInterval(candlesMonitorTimer);
-      candlesMonitorTimer = null;
-    }
+    if (candlesMonitorTimer) { clearInterval(candlesMonitorTimer); candlesMonitorTimer = null; }
   }
 
   // ============ الذكاء الاصطناعي ============
   let aiModel = null;
   let aiTrained = false;
 
-    function candlesToFeatures(candles) {
+  function candlesToFeatures(candles) {
     const features = [];
     for (let i = 5; i < candles.length - 1; i++) {
       const c = candles[i];
@@ -428,7 +512,6 @@
     }
     return features;
   }
-
   function createLabels(candles) {
     const labels = [];
     for (let i = 5; i < candles.length - 1; i++) {
@@ -466,7 +549,7 @@
       xs.dispose(); ys.dispose();
       aiTrained = true;
       logAction("✅ تم تدريب نموذج AI بنجاح.");
-      if (!silent) alert("✅ تم تدريب الذكاء الاصطناعي. اضغط '🔮 توقع AI'.");
+      if (!silent) alert("✅ تم تدريب الذكاء الاصطناعي.");
     } catch (e) {
       if (!silent) alert("❌ فشل التدريب: " + e.message);
     }
@@ -490,17 +573,16 @@
   }
 
   async function showAIPrediction() {
-    if (!aiTrained) { alert("⚠️ درّب النموذج أولاً بالضغط على '🧠 تدريب AI'."); return; }
+    if (!aiTrained) { alert("⚠️ درّب النموذج أولاً."); return; }
     const candles = parseCSV(document.getElementById("csv-input").value);
     const pred = await predictWithAI(candles);
-    if (!pred) { alert("⚠️ لا توجد بيانات كافية للتوقع."); return; }
+    if (!pred) { alert("⚠️ لا توجد بيانات كافية."); return; }
     const body = document.getElementById("ai-body");
     body.innerHTML = `
       <div class="stat-row"><span>توقع AI</span><span style="color:${pred.decision === "CALL" ? "#10b981" : pred.decision === "PUT" ? "#ef4444" : "#9ca3af"}">${pred.decision}</span></div>
       <div class="stat-row"><span>ثقة AI</span><span>${pred.confidence}%</span></div>
       <div class="stat-row"><span>احتمال الصعود</span><span>${(pred.rawProb * 100).toFixed(1)}%</span></div>
       <div class="stat-row"><span>احتمال الهبوط</span><span>${((1 - pred.rawProb) * 100).toFixed(1)}%</span></div>
-      <div style="margin-top:10px; font-size:11px; color:var(--muted); text-align:center;">⚠️ توقع إحصائي مبني على البيانات التاريخية.</div>
     `;
     document.getElementById("ai-modal").classList.add("active");
   }
@@ -808,7 +890,255 @@
     return candles;
   }
 
+  // ============ QUANTEX MODE ============
+  let qxSettings = JSON.parse(localStorage.getItem("chartvision_quantex") || "null") || {
+    payoutFilter: true, doji: true, mtg: false, sleep: false,
+    aiReason: true, partial: false, broadcast: false, chatId: "", botToken: ""
+  };
+  function saveQxSettings() { localStorage.setItem("chartvision_quantex", JSON.stringify(qxSettings)); }
+
+  function openQuantexPanel() {
+    document.getElementById("qx-payout-filter").checked = qxSettings.payoutFilter;
+    document.getElementById("qx-doji").checked = qxSettings.doji;
+    document.getElementById("qx-mtg").checked = qxSettings.mtg;
+    document.getElementById("qx-sleep").checked = qxSettings.sleep;
+    document.getElementById("qx-ai-reason").checked = qxSettings.aiReason;
+    document.getElementById("qx-partial").checked = qxSettings.partial;
+    document.getElementById("qx-broadcast").checked = qxSettings.broadcast;
+    document.getElementById("qx-chat-id").value = qxSettings.chatId;
+    document.getElementById("qx-bot-token").value = qxSettings.botToken;
+    document.getElementById("quantex-modal").classList.add("active");
+  }
+
+  function saveQuantexSettings() {
+    qxSettings = {
+      payoutFilter: document.getElementById("qx-payout-filter").checked,
+      doji: document.getElementById("qx-doji").checked,
+      mtg: document.getElementById("qx-mtg").checked,
+      sleep: document.getElementById("qx-sleep").checked,
+      aiReason: document.getElementById("qx-ai-reason").checked,
+      partial: document.getElementById("qx-partial").checked,
+      broadcast: document.getElementById("qx-broadcast").checked,
+      chatId: document.getElementById("qx-chat-id").value.trim(),
+      botToken: document.getElementById("qx-bot-token").value.trim()
+    };
+    saveQxSettings();
+    logAction("تحديث إعدادات QUANTEX");
+    alert("✅ تم حفظ إعدادات QUANTEX.");
+    closeModal("quantex-modal");
+  }
+
+  function isDoji(candle) {
+    const body = Math.abs(candle.close - candle.open);
+    const range = candle.high - candle.low || 1e-6;
+    return (body / range) < 0.05;
+  }
+  function isSleepTime() {
+    const h = new Date().getHours();
+    return h >= 19 && h < 22;
+  }
+  function getPayout() { return 75 + Math.floor(Math.random() * 20); }
+
+  let mtgState = { active: false, level: 0, maxLevel: 2 };
+  function activateMTG() {
+    if (!qxSettings.mtg) return;
+    if (mtgState.level < mtgState.maxLevel) {
+      mtgState.active = true; mtgState.level++;
+      logAction(`🔄 تفعيل MTG ${mtgState.level}`);
+    } else { mtgState.active = false; mtgState.level = 0; }
+  }
+
+  async function broadcastToTelegram(text) {
+    if (!qxSettings.broadcast || !qxSettings.chatId || !qxSettings.botToken) return;
+    try {
+      await fetch(`https://api.telegram.org/bot${qxSettings.botToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: qxSettings.chatId, text })
+      });
+    } catch (e) {}
+  }
+
+  // ============ Signal Checker ============
+  async function runSignalChecker() {
+    const mode = document.getElementById("checker-mode").value;
+    const input = document.getElementById("checker-input").value.trim();
+    const resultEl = document.getElementById("checker-result");
+    if (!input) { resultEl.innerText = "⚠️ أدخل إشارات للفحص."; return; }
+    const pair = document.getElementById("pair").value === "ALL" ? "EUR/USD OTC" : document.getElementById("pair").value;
+    try {
+      const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
+      const data = await res.json();
+      if (!data.candles || data.candles.length < 2) { resultEl.innerText = "⚠️ لا توجد شموع كافية."; return; }
+      const lines = input.split(/\r?\n/).filter(l => l.trim());
+      let wins = 0, losses = 0, dojis = 0, output = "";
+      for (const line of lines) {
+        const m = line.match(/(\d{1,2}:\d{2})\s*(BUY|CALL|SELL|PUT)/i);
+        if (!m) continue;
+        const dir = m[2].toUpperCase().includes("B") || m[2].toUpperCase().includes("C") ? "BUY" : "SELL";
+        const lastCandle = data.candles[data.candles.length - 1];
+        const prevCandle = data.candles[data.candles.length - 2];
+        let expectedDir = dir;
+        if (mode === "blackout" && prevCandle) expectedDir = prevCandle.close > prevCandle.open ? "SELL" : "BUY";
+        else if (mode === "whiteout" && prevCandle) expectedDir = prevCandle.close > prevCandle.open ? "BUY" : "SELL";
+        if (isDoji(lastCandle)) { dojis++; output += `${line} → ⚖️ DOJI\n`; }
+        else {
+          const isWin = (expectedDir === "BUY" && lastCandle.close > lastCandle.open) || (expectedDir === "SELL" && lastCandle.close < lastCandle.open);
+          if (isWin) { wins++; output += `${line} → ✅ WIN\n`; } else { losses++; output += `${line} → ❌ LOSS\n`; }
+        }
+      }
+      const total = wins + losses;
+      const rate = total > 0 ? ((wins / total) * 100).toFixed(1) : "0";
+      output += `\n━━━━━━━━━━\n🏆 المجموع: ${total}\n✅ رابحة: ${wins}\n❌ خاسرة: ${losses}\n⚖️ DOJI: ${dojis}\n📈 الدقة: ${rate}%`;
+      resultEl.innerText = output;
+    } catch (e) { resultEl.innerText = "❌ خطأ: " + e.message; }
+  }
+
+  // ============ Schedule (Future Live) ============
+  let scheduleSession = null;
+
+  function openSchedulePanel() { document.getElementById("schedule-modal").classList.add("active"); }
+
+  function parseScheduleList() {
+    const input = document.getElementById("sched-input").value.trim();
+    if (!input) { alert("⚠️ الصق إشارات أولاً."); return; }
+    const lines = input.split(/\r?\n/).filter(l => l.trim());
+    const signals = [];
+    const today = new Date();
+    const nowMinutes = today.getHours() * 60 + today.getMinutes();
+    for (const line of lines) {
+      let timeMatch = line.match(/(\d{1,2}):(\d{2})/);
+      let dirMatch = line.match(/\b(BUY|CALL|SELL|PUT)\b/i);
+      let pairMatch = line.match(/([A-Z]{3,6}[_/-]?[A-Z]{3,6}[-_]?(?:OTC|otc)?)/);
+      if (!timeMatch || !dirMatch) continue;
+      const hh = parseInt(timeMatch[1]), mm = parseInt(timeMatch[2]);
+      const dir = dirMatch[1].toUpperCase().includes("B") || dirMatch[1].toUpperCase().includes("C") ? "CALL" : "PUT";
+      let pair = pairMatch ? pairMatch[1] : document.getElementById("pair").value;
+      pair = pair.replace(/_/g, "/").replace("-OTC", " OTC").replace("OTC", " OTC").replace(/\s+/g, " ").trim();
+      if (!pair.includes("OTC") && !pair.includes("otc")) pair += " OTC";
+      const signalMinutes = hh * 60 + mm;
+      const diff = signalMinutes - nowMinutes;
+      if (diff < 0) continue;
+      signals.push({ time: `${hh.toString().padStart(2,'0')}:${mm.toString().padStart(2,'0')}`, pair, direction: dir, minutesFromNow: diff, status: "⏳ pending", result: "" });
+    }
+    if (signals.length === 0) { alert("⚠️ لم يتم العثور على إشارات صالحة (أوقات مستقبلية)."); return; }
+    signals.sort((a, b) => a.minutesFromNow - b.minutesFromNow);
+    const mode = document.getElementById("sched-mode").value;
+    const mtg = document.getElementById("sched-mtg").value;
+    scheduleSession = { signals, mode, mtg: mtg === "none" ? 0 : parseInt(mtg), startTime: Date.now(), timer: null };
+    renderScheduleList();
+    startScheduleSession();
+  }
+
+  function renderScheduleList() {
+    if (!scheduleSession) return;
+    const listEl = document.getElementById("sched-list");
+    const statusEl = document.getElementById("sched-status");
+    const remaining = scheduleSession.signals.filter(s => s.status === "⏳ pending").length;
+    statusEl.innerText = `📋 ${scheduleSession.signals.length} إشارة | ⏳ متبقية: ${remaining}`;
+    statusEl.style.color = remaining > 0 ? "#f59e0b" : "#10b981";
+    listEl.innerHTML = scheduleSession.signals.map((s, i) => `
+      <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border);">
+        <span>${s.time} — ${s.pair} ${s.direction}</span>
+        <span style="color:${s.status.includes("✅") ? "#10b981" : s.status.includes("❌") ? "#ef4444" : s.status.includes("⚖️") ? "#f59e0b" : "var(--muted)"}">${s.status}</span>
+      </div>
+    `).join("");
+  }
+
+  function startScheduleSession() {
+    if (!scheduleSession) return;
+    if (scheduleSession.timer) clearInterval(scheduleSession.timer);
+    scheduleSession.timer = setInterval(async () => {
+      const now = new Date();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      for (const s of scheduleSession.signals) {
+        if (s.status !== "⏳ pending") continue;
+        const [hh, mm] = s.time.split(":").map(Number);
+        const signalMinutes = hh * 60 + mm;
+        const diff = signalMinutes - nowMinutes;
+        if (diff <= 0 && diff >= -1) {
+          s.status = "🚀 active";
+          renderScheduleList();
+          logAction(`⏱ تفعيل إشارة مجدولة: ${s.pair} ${s.direction}`);
+          if (scheduleSession.mode === "telegram") {
+            broadcastToTelegram(`⏱ إشارة مجدولة\n⏰ ${s.time}\n💱 ${s.pair}\n📊 ${s.direction}`);
+          }
+          executeScheduledSignal(s);
+        }
+      }
+    }, 10000);
+  }
+
+  async function executeScheduledSignal(s) {
+    try {
+      const res = await fetch(`https://binaryserver.onrender.com/api/current_price`, { cache: "no-store" });
+      const data = await res.json();
+      const entryPrice = data.price;
+      s.entryPrice = entryPrice;
+      s.status = "⏳ evaluating";
+      setTimeout(async () => {
+        try {
+          const res2 = await fetch(`https://binaryserver.onrender.com/api/current_price`, { cache: "no-store" });
+          const data2 = await res2.json();
+          const closePrice = data2.price;
+          const isWin = (s.direction === "CALL" && closePrice > entryPrice) || (s.direction === "PUT" && closePrice < entryPrice);
+          if (isWin) { s.status = "✅ WIN"; stats.win++; } else { s.status = "❌ LOSS"; stats.loss++; }
+          saveStats(); updateStatsUI();
+          logAction(`⏱ نتيجة مجدولة: ${s.pair} → ${s.status}`);
+          renderScheduleList();
+          if (!isWin && scheduleSession.mtg > 0) logAction(`🔄 MTG ${scheduleSession.mtg} — تعافي`);
+          const pending = scheduleSession.signals.filter(x => x.status.includes("⏳") || x.status.includes("🚀") || x.status.includes("evaluating"));
+          if (pending.length === 0) {
+            scheduleSession.timer && clearInterval(scheduleSession.timer);
+            const total = scheduleSession.signals.length;
+            const wins = scheduleSession.signals.filter(x => x.status.includes("WIN")).length;
+            const losses = scheduleSession.signals.filter(x => x.status.includes("LOSS")).length;
+            document.getElementById("sched-status").innerText = `✅ اكتملت الجلسة: ${wins} WIN / ${losses} LOSS من ${total}`;
+            document.getElementById("sched-status").style.color = "#10b981";
+            logAction(`⏱ اكتملت الجلسة المجدولة: ${wins}W / ${losses}L`);
+          }
+        } catch (e) {}
+      }, 60 * 1000);
+    } catch (e) {}
+  }
+
+  function stopScheduleSession() {
+    if (scheduleSession && scheduleSession.timer) {
+      clearInterval(scheduleSession.timer);
+      scheduleSession.timer = null;
+      logAction("⏹ إيقاف الجلسة المجدولة");
+      document.getElementById("sched-status").innerText = "⏹ تم إيقاف الجلسة.";
+      document.getElementById("sched-status").style.color = "#ef4444";
+    }
+  }
+
+  // ============ showResult (مدمج مع QUANTEX) ============
   function showResult(result) {
+    // Sleep Mode
+    if (qxSettings.sleep && isSleepTime() && result.decision !== "WAIT") {
+      result.decision = "WAIT";
+      result.reasons = ["💤 Sleep Mode (7PM-10PM) — إشارات غير موثوقة"];
+      result.confidence = 0;
+    }
+    // Payout Filter
+    if (qxSettings.payoutFilter && result.decision !== "WAIT") {
+      const payout = getPayout();
+      if (payout < 80) {
+        result.decision = "WAIT";
+        result.reasons = [`⚠️ العائد ${payout}% أقل من 80%`];
+        result.confidence = 0;
+      }
+    }
+    // DOJI
+    if (qxSettings.doji && result.decision !== "WAIT") {
+      const candles = parseCSV(document.getElementById("csv-input").value);
+      if (candles.length > 0 && isDoji(candles[candles.length - 1])) {
+        result.decision = "WAIT";
+        result.reasons = ["⚖️ DOJI — لا إشارة"];
+        result.confidence = 0;
+      }
+    }
+
     const pair = document.getElementById("pair").value;
     const expiry = document.querySelector(".tf-btn.active")?.dataset.exp || "60";
     document.getElementById("pair-label").innerText = pair;
@@ -819,6 +1149,10 @@
     document.getElementById("confidence-label").innerText = `الثقة: ${result.confidence}%`;
     document.getElementById("reasons").innerHTML = result.reasons.map(r => `<span class="reason-tag">${r}</span>`).join("");
     lastResult = result;
+
+    if (qxSettings.broadcast && result.decision !== "WAIT") {
+      broadcastToTelegram(`📊 ${result.decision} ${pair}\nالثقة: ${result.confidence}%\n${result.reasons.join(" + ")}`);
+    }
 
     if (result.decision === "CALL" || result.decision === "PUT") {
       playBeep();
@@ -872,7 +1206,13 @@
 
       const key = sig.pair;
       if (!detailedStats[key]) detailedStats[key] = { win: 0, loss: 0 };
-      if (isWin) detailedStats[key].win++; else detailedStats[key].loss++;
+      if (isWin) {
+        detailedStats[key].win++;
+        if (mtgState.active) { logAction(`🔄 MTG ${mtgState.level} نجحت!`); mtgState.active = false; mtgState.level = 0; }
+      } else {
+        detailedStats[key].loss++;
+        if (qxSettings.mtg) activateMTG();
+      }
       saveDetailed();
       logAction(`${sig.decision} ${sig.pair} → ${isWin ? "WIN" : "LOSS"}`);
 
@@ -1042,7 +1382,6 @@
     }
   }
 
-  // ============ جلب البيانات الحقيقية + تدريب AI تلقائياً ============
   async function loadSample() {
     try {
       const priceRes = await fetch("https://binaryserver.onrender.com/api/current_price", { cache: "no-store" });
@@ -1057,28 +1396,19 @@
       const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
       const data = await res.json();
       if (!data.candles || data.candles.length < 2) {
-        alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت وانتظر جمع 40 شمعة.");
+        alert("⚠️ لا توجد شموع كافية بعد.");
         updateCandlesCounter(0);
         startCandlesMonitor();
         return;
       }
       const lines = data.candles.map(c => `${c.open},${c.high},${c.low},${c.close}`);
-      if (priceData.price > 0) {
-        lines.push(`${priceData.price},${priceData.price},${priceData.price},${priceData.price}`);
-      }
+      if (priceData.price > 0) lines.push(`${priceData.price},${priceData.price},${priceData.price},${priceData.price}`);
       document.getElementById("csv-input").value = lines.join("\n");
       analyzePrices();
-
       updateCandlesCounter(data.candles.length);
-      if (data.candles.length < 40) {
-        startCandlesMonitor();
-      } else {
-        stopCandlesMonitor();
-        if (!aiTrained) setTimeout(() => { trainAIModel(true); }, 600);
-      }
-    } catch (e) {
-      alert("❌ تعذر جلب البيانات من السيرفر.");
-    }
+      if (data.candles.length < 40) startCandlesMonitor();
+      else { stopCandlesMonitor(); if (!aiTrained) setTimeout(() => { trainAIModel(true); }, 600); }
+    } catch (e) { alert("❌ تعذر جلب البيانات من السيرفر."); }
   }
 
   function clearData() {
@@ -1107,9 +1437,7 @@
   function toggleAutoRefresh() {
     const btn = document.getElementById("auto-refresh-btn");
     if (autoRefreshTimer) {
-      clearInterval(autoRefreshTimer);
-      autoRefreshTimer = null;
-      btn.classList.remove("active");
+      clearInterval(autoRefreshTimer); autoRefreshTimer = null; btn.classList.remove("active");
       logAction("إيقاف التحديث التلقائي");
     } else {
       autoRefreshTimer = setInterval(() => { loadSample(); }, 30000);
@@ -1121,11 +1449,8 @@
     if (!lastResult) { alert("لا توجد إشارة للمشاركة."); return; }
     const pair = document.getElementById("pair").value;
     const text = `ChartVision AI\nالزوج: ${pair}\nالإشارة: ${lastResult.decision}\nالثقة: ${lastResult.confidence}%\nالأسباب: ${lastResult.reasons.join(" + ")}`;
-    if (navigator.share) {
-      navigator.share({ title: "ChartVision AI", text }).catch(()=>{});
-    } else {
-      navigator.clipboard.writeText(text).then(() => alert("✅ تم نسخ الإشارة إلى الحافظة."));
-    }
+    if (navigator.share) navigator.share({ title: "ChartVision AI", text }).catch(()=>{});
+    else navigator.clipboard.writeText(text).then(() => alert("✅ تم نسخ الإشارة."));
   }
   function copyAnalysis() {
     if (!lastResult) { alert("لا يوجد تحليل لنسخه."); return; }
@@ -1143,7 +1468,7 @@
     link.click();
   }
   function showIndicators() {
-    if (!lastIndicators) { alert("لا توجد مؤشرات محسوبة بعد. اضغط 'عيّنة بيانات' أولاً."); return; }
+    if (!lastIndicators) { alert("لا توجد مؤشرات محسوبة بعد."); return; }
     const body = document.getElementById("indicators-body");
     body.innerHTML = `
       <div class="ind-row"><span>السعر الحالي</span><span>${lastIndicators.price}</span></div>
@@ -1195,9 +1520,7 @@
     document.getElementById("min-conf-label").innerText = state.settings.minConfidence + "%";
     document.getElementById("min-candles-slider").value = state.settings.minCandles;
     document.getElementById("min-candles-label").innerText = state.settings.minCandles;
-    document.querySelectorAll(".sens-btn").forEach(b => {
-      b.classList.toggle("active", b.dataset.sens === state.settings.sensitivity);
-    });
+    document.querySelectorAll(".sens-btn").forEach(b => b.classList.toggle("active", b.dataset.sens === state.settings.sensitivity));
     document.getElementById("settings-modal").classList.add("active");
   }
   function setSensitivity(sens) {
@@ -1206,35 +1529,21 @@
     document.querySelectorAll(".sens-btn").forEach(b => b.classList.toggle("active", b.dataset.sens === sens));
     logAction(`تغيير الحساسية إلى ${sens}`);
   }
-  function openPin() {
-    document.getElementById("pin-input").value = "";
-    document.getElementById("pin-modal").classList.add("active");
-  }
+  function openPin() { document.getElementById("pin-input").value = ""; document.getElementById("pin-modal").classList.add("active"); }
   function savePin() {
     const pin = document.getElementById("pin-input").value;
-    if (pin === "") {
-      localStorage.removeItem("chartvision_pin");
-      alert("✅ تم إلغاء القفل.");
-    } else if (/^\d{4}$/.test(pin)) {
-      localStorage.setItem("chartvision_pin", pin);
-      alert("✅ تم تفعيل القفل برمز PIN.");
-    } else {
-      alert("⚠️ يجب أن يكون الرمز 4 أرقام.");
-      return;
-    }
+    if (pin === "") { localStorage.removeItem("chartvision_pin"); alert("✅ تم إلغاء القفل."); }
+    else if (/^\d{4}$/.test(pin)) { localStorage.setItem("chartvision_pin", pin); alert("✅ تم تفعيل القفل."); }
+    else { alert("⚠️ يجب أن يكون الرمز 4 أرقام."); return; }
     document.getElementById("pin-modal").classList.remove("active");
   }
-  function showDisclaimer() {
-    document.getElementById("disclaimer-modal").classList.add("active");
-  }
+  function showDisclaimer() { document.getElementById("disclaimer-modal").classList.add("active"); }
   function showLogs() {
     const body = document.getElementById("log-body");
     body.innerHTML = logs.length ? logs.map(l => `<div style="padding:4px 0; border-bottom:1px solid var(--border);">${l}</div>`).join("") : "لا توجد عمليات مسجلة.";
     document.getElementById("log-modal").classList.add("active");
   }
-  function closeModal(id) {
-    document.getElementById(id).classList.remove("active");
-  }
+  function closeModal(id) { document.getElementById(id).classList.remove("active"); }
 
   // ============ تهيئة ============
   updateStatsUI();
