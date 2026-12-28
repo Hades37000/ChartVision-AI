@@ -251,7 +251,6 @@
       <div class="sub-text" id="result-status" style="margin-top:8px; font-weight:bold; color:#a7f3d0;"></div>
     </div>
 
-    <!-- الأزرار السفلية -->
     <div class="action-buttons" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
       <button class="btn btn-upload" onclick="loadSample()">📊 عيّنة بيانات</button>
       <button class="btn btn-upload" onclick="clearData()">🗑️ مسح</button>
@@ -324,33 +323,15 @@
   <div class="modal" id="quantex-modal">
     <div class="modal-content">
       <div class="modal-title">🤖 QUANTEX MODE (خصائص احترافية)</div>
-      <div class="stat-row"><span>فلتر العائد (Payout ≥ 80%)</span>
-        <input type="checkbox" id="qx-payout-filter" checked>
-      </div>
-      <div class="stat-row"><span>نظام DOJI</span>
-        <input type="checkbox" id="qx-doji" checked>
-      </div>
-      <div class="stat-row"><span>MTG (تعافي بعد الخسارة)</span>
-        <input type="checkbox" id="qx-mtg">
-      </div>
-      <div class="stat-row"><span>Sleep Mode (7PM–10PM)</span>
-        <input type="checkbox" id="qx-sleep">
-      </div>
-      <div class="stat-row"><span>AI Reasoning</span>
-        <input type="checkbox" id="qx-ai-reason" checked>
-      </div>
-      <div class="stat-row"><span>Partial Reports (كل 15 دقيقة)</span>
-        <input type="checkbox" id="qx-partial">
-      </div>
-      <div class="stat-row"><span>إرسال إلى قناة تلغرام (Broadcast)</span>
-        <input type="checkbox" id="qx-broadcast">
-      </div>
-      <div class="stat-row"><span>كود القناة (ID)</span>
-        <input type="text" id="qx-chat-id" placeholder="-100123456789" style="width:130px; padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
-      </div>
-      <div class="stat-row"><span>كود بوت تلغرام (Token)</span>
-        <input type="text" id="qx-bot-token" placeholder="123456:ABC..." style="width:130px; padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);">
-      </div>
+      <div class="stat-row"><span>فلتر العائد (Payout ≥ 80%)</span><input type="checkbox" id="qx-payout-filter" checked></div>
+      <div class="stat-row"><span>نظام DOJI</span><input type="checkbox" id="qx-doji" checked></div>
+      <div class="stat-row"><span>MTG (تعافي بعد الخسارة)</span><input type="checkbox" id="qx-mtg"></div>
+      <div class="stat-row"><span>Sleep Mode (7PM–10PM)</span><input type="checkbox" id="qx-sleep"></div>
+      <div class="stat-row"><span>AI Reasoning</span><input type="checkbox" id="qx-ai-reason" checked></div>
+      <div class="stat-row"><span>Partial Reports (كل 15 دقيقة)</span><input type="checkbox" id="qx-partial"></div>
+      <div class="stat-row"><span>إرسال إلى قناة تلغرام (Broadcast)</span><input type="checkbox" id="qx-broadcast"></div>
+      <div class="stat-row"><span>كود القناة (ID)</span><input type="text" id="qx-chat-id" placeholder="-100123456789" style="width:130px; padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);"></div>
+      <div class="stat-row"><span>كود بوت تلغرام (Token)</span><input type="text" id="qx-bot-token" placeholder="123456:ABC..." style="width:130px; padding:4px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:var(--text);"></div>
       <button class="crop-btn crop-confirm" style="width:100%; margin-top:10px;" onclick="saveQuantexSettings()">حفظ وتفعيل</button>
       <button class="modal-close" onclick="closeModal('quantex-modal')">إغلاق</button>
     </div>
@@ -395,9 +376,7 @@
           <option value="2">MTG 2</option>
         </select>
       </div>
-      <div class="stat-row" style="margin-top:8px;">
-        <span>الصق الإشارات (أي تنسيق)</span>
-      </div>
+      <div class="stat-row" style="margin-top:8px;"><span>الصق الإشارات (أي تنسيق)</span></div>
       <textarea id="sched-input" placeholder="M1 EURUSD_OTC 14:35 BUY&#10;M1 GBPUSD_OTC 14:40 SELL&#10;05:50 USDIDR OTC PUT&#10;USDCAD-OTC 05:53 PUT" style="width:100%; height:100px; background:var(--bg); border:1px solid var(--border); border-radius:10px; color:var(--text); padding:8px; font-family:monospace; font-size:11px;"></textarea>
       <div style="display:flex; gap:8px; margin-top:10px;">
         <button class="crop-btn crop-confirm" style="flex:1;" onclick="parseScheduleList()">📋 تحليل القائمة</button>
@@ -999,35 +978,96 @@
 
   function openSchedulePanel() { document.getElementById("schedule-modal").classList.add("active"); }
 
-  function parseScheduleList() {
+  async function parseScheduleList() {
     const input = document.getElementById("sched-input").value.trim();
     if (!input) { alert("⚠️ الصق إشارات أولاً."); return; }
+
     const lines = input.split(/\r?\n/).filter(l => l.trim());
+    if (lines.length === 0) { alert("⚠️ لا توجد إشارات."); return; }
+
+    const statusEl = document.getElementById("sched-status");
+    statusEl.innerText = "⏳ جاري تحليل الإشارات بواسطة الاستراتيجيات + AI...";
+    statusEl.style.color = "#f59e0b";
+
+    const strategy = document.getElementById("strategy").value;
     const signals = [];
-    const today = new Date();
-    const nowMinutes = today.getHours() * 60 + today.getMinutes();
+    const nowMinutes = (new Date().getHours() * 60) + new Date().getMinutes();
+
     for (const line of lines) {
-      let timeMatch = line.match(/(\d{1,2}):(\d{2})/);
-      let dirMatch = line.match(/\b(BUY|CALL|SELL|PUT)\b/i);
+      const timeMatch = line.match(/(\d{1,2}):(\d{2})/);
+      const dirMatch = line.match(/\b(BUY|CALL|SELL|PUT)\b/i);
       let pairMatch = line.match(/([A-Z]{3,6}[_/-]?[A-Z]{3,6}[-_]?(?:OTC|otc)?)/);
       if (!timeMatch || !dirMatch) continue;
+
       const hh = parseInt(timeMatch[1]), mm = parseInt(timeMatch[2]);
       const dir = dirMatch[1].toUpperCase().includes("B") || dirMatch[1].toUpperCase().includes("C") ? "CALL" : "PUT";
       let pair = pairMatch ? pairMatch[1] : document.getElementById("pair").value;
       pair = pair.replace(/_/g, "/").replace("-OTC", " OTC").replace("OTC", " OTC").replace(/\s+/g, " ").trim();
       if (!pair.includes("OTC") && !pair.includes("otc")) pair += " OTC";
+
       const signalMinutes = hh * 60 + mm;
       const diff = signalMinutes - nowMinutes;
       if (diff < 0) continue;
-      signals.push({ time: `${hh.toString().padStart(2,'0')}:${mm.toString().padStart(2,'0')}`, pair, direction: dir, minutesFromNow: diff, status: "⏳ pending", result: "" });
+
+      try {
+        const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
+        const data = await res.json();
+        if (!data.candles || data.candles.length < 20) {
+          logAction(`⏱ تجاهل ${pair} ${hh}:${mm} — شموع غير كافية`);
+          continue;
+        }
+
+        const stratResult = analyzeCandles(data.candles, strategy, pair);
+        if (stratResult.decision === "WAIT") {
+          logAction(`⏱ تجاهل ${pair} ${hh}:${mm} — الاستراتيجية: WAIT`);
+          continue;
+        }
+
+        let aiOk = true;
+        if (aiTrained) {
+          const aiPred = await predictWithAI(data.candles);
+          if (aiPred) {
+            const conflict = (stratResult.decision === "CALL" && aiPred.decision === "PUT") ||
+                             (stratResult.decision === "PUT" && aiPred.decision === "CALL");
+            if (conflict || aiPred.confidence < 60) {
+              aiOk = false;
+              logAction(`⏱ تجاهل ${pair} ${hh}:${mm} — AI رفض (${aiPred.decision} @ ${aiPred.confidence}%)`);
+            }
+          }
+        }
+        if (!aiOk) continue;
+
+        signals.push({
+          time: `${hh.toString().padStart(2,'0')}:${mm.toString().padStart(2,'0')}`,
+          pair,
+          direction: stratResult.decision,
+          confidence: stratResult.confidence,
+          reasons: stratResult.reasons,
+          minutesFromNow: diff,
+          status: "⏳ pending",
+          result: ""
+        });
+        logAction(`✅ إشارة مؤكدة: ${pair} ${hh}:${mm} → ${stratResult.decision} (${stratResult.confidence}%)`);
+      } catch (e) {
+        logAction(`⏱ خطأ في جلب شموع ${pair}: ${e.message}`);
+      }
     }
-    if (signals.length === 0) { alert("⚠️ لم يتم العثور على إشارات صالحة (أوقات مستقبلية)."); return; }
+
+    if (signals.length === 0) {
+      alert("⚠️ لم يتم العثور على إشارات مؤكدة (الاستراتيجية + AI).");
+      statusEl.innerText = "❌ لا توجد إشارات مؤكدة.";
+      statusEl.style.color = "#ef4444";
+      return;
+    }
+
     signals.sort((a, b) => a.minutesFromNow - b.minutesFromNow);
     const mode = document.getElementById("sched-mode").value;
     const mtg = document.getElementById("sched-mtg").value;
     scheduleSession = { signals, mode, mtg: mtg === "none" ? 0 : parseInt(mtg), startTime: Date.now(), timer: null };
     renderScheduleList();
     startScheduleSession();
+    statusEl.innerText = `✅ ${signals.length} إشارة مؤكدة جاهزة للتشغيل`;
+    statusEl.style.color = "#10b981";
   }
 
   function renderScheduleList() {
@@ -1038,9 +1078,12 @@
     statusEl.innerText = `📋 ${scheduleSession.signals.length} إشارة | ⏳ متبقية: ${remaining}`;
     statusEl.style.color = remaining > 0 ? "#f59e0b" : "#10b981";
     listEl.innerHTML = scheduleSession.signals.map((s, i) => `
-      <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border);">
-        <span>${s.time} — ${s.pair} ${s.direction}</span>
-        <span style="color:${s.status.includes("✅") ? "#10b981" : s.status.includes("❌") ? "#ef4444" : s.status.includes("⚖️") ? "#f59e0b" : "var(--muted)"}">${s.status}</span>
+      <div style="padding:6px 0; border-bottom:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between;">
+          <span>${s.time} — ${s.pair} <strong>${s.direction}</strong> (${s.confidence || "—"}%)</span>
+          <span style="color:${s.status.includes("✅") ? "#10b981" : s.status.includes("❌") ? "#ef4444" : s.status.includes("⚖️") ? "#f59e0b" : "var(--muted)"}">${s.status}</span>
+        </div>
+        <div style="font-size:10px; color:var(--muted); margin-top:2px;">${(s.reasons || []).slice(0,2).join(" + ")}</div>
       </div>
     `).join("");
   }
@@ -1111,35 +1154,14 @@
       document.getElementById("sched-status").style.color = "#ef4444";
     }
   }
-  // ============ توليد قائمة زمنية تلقائياً بعد التحليل ============
-  function generateScheduleFromSignal(pair, decision) {
-    if (decision !== "CALL" && decision !== "PUT") return;
-    const now = new Date();
-    const expirySec = parseInt(document.querySelector(".tf-btn.active")?.dataset.exp || "60");
-    const nowMinutes = now.getHours() * 60 + now.getMinutes();
-    const intervalMinutes = Math.max(1, Math.round(expirySec / 60));
-    const schedules = [];
-    for (let i = 1; i <= 5; i++) {
-      const targetMinutes = nowMinutes + (i * intervalMinutes);
-      const hh = Math.floor(targetMinutes / 60) % 24;
-      const mm = targetMinutes % 60;
-      const timeStr = `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
-      schedules.push(`M1 ${pair.replace(" OTC", "_OTC").replace(" ", "_")} ${timeStr} ${decision === "CALL" ? "BUY" : "SELL"}`);
-    }
-    const schedInput = document.getElementById("sched-input");
-    if (schedInput) schedInput.value = schedules.join("\n");
-    document.getElementById("result-status").innerText += 
-      ` | ⏱ تم توليد ${schedules.length} إشارة زمنية — اضغط "⏱ قوائم زمنية" لبدء الجلسة`;
-  }
+
   // ============ showResult (مدمج مع QUANTEX) ============
   function showResult(result) {
-    // Sleep Mode
     if (qxSettings.sleep && isSleepTime() && result.decision !== "WAIT") {
       result.decision = "WAIT";
       result.reasons = ["💤 Sleep Mode (7PM-10PM) — إشارات غير موثوقة"];
       result.confidence = 0;
     }
-    // Payout Filter
     if (qxSettings.payoutFilter && result.decision !== "WAIT") {
       const payout = getPayout();
       if (payout < 80) {
@@ -1148,7 +1170,6 @@
         result.confidence = 0;
       }
     }
-    // DOJI
     if (qxSettings.doji && result.decision !== "WAIT") {
       const candles = parseCSV(document.getElementById("csv-input").value);
       if (candles.length > 0 && isDoji(candles[candles.length - 1])) {
@@ -1168,9 +1189,11 @@
     document.getElementById("confidence-label").innerText = `الثقة: ${result.confidence}%`;
     document.getElementById("reasons").innerHTML = result.reasons.map(r => `<span class="reason-tag">${r}</span>`).join("");
     lastResult = result;
+
     if (result.decision === "CALL" || result.decision === "PUT") {
       generateScheduleFromSignal(pair, result.decision);
     }
+
     if (qxSettings.broadcast && result.decision !== "WAIT") {
       broadcastToTelegram(`📊 ${result.decision} ${pair}\nالثقة: ${result.confidence}%\n${result.reasons.join(" + ")}`);
     }
@@ -1206,6 +1229,32 @@
         });
       }
     }
+  }
+
+  // ============ توليد قائمة زمنية تلقائياً بعد التحليل ============
+  function generateScheduleFromSignal(pair, decision) {
+    if (decision !== "CALL" && decision !== "PUT") return;
+    let realPair = pair;
+    if (pair === "ALL") {
+      const lbl = document.getElementById("pair-label").innerText;
+      realPair = lbl.includes("@") ? lbl.split("@")[0].trim() : "EUR/USD OTC";
+    }
+    const now = new Date();
+    const expirySec = parseInt(document.querySelector(".tf-btn.active")?.dataset.exp || "60");
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const intervalMinutes = Math.max(1, Math.round(expirySec / 60));
+    const schedules = [];
+    for (let i = 1; i <= 5; i++) {
+      const targetMinutes = nowMinutes + (i * intervalMinutes);
+      const hh = Math.floor(targetMinutes / 60) % 24;
+      const mm = targetMinutes % 60;
+      const timeStr = `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
+      schedules.push(`M1 ${realPair.replace(" OTC", "_OTC").replace(" ", "_")} ${timeStr} ${decision === "CALL" ? "BUY" : "SELL"}`);
+    }
+    const schedInput = document.getElementById("sched-input");
+    if (schedInput) schedInput.value = schedules.join("\n");
+    document.getElementById("result-status").innerText += 
+      ` | ⏱ تم توليد ${schedules.length} إشارة زمنية — اضغط "⏱ قوائم زمنية" لبدء الجلسة`;
   }
 
   async function evaluatePendingSignal() {
