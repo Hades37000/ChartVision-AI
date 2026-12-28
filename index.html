@@ -1111,7 +1111,26 @@
       document.getElementById("sched-status").style.color = "#ef4444";
     }
   }
-
+  // ============ توليد قائمة زمنية تلقائياً بعد التحليل ============
+  function generateScheduleFromSignal(pair, decision) {
+    if (decision !== "CALL" && decision !== "PUT") return;
+    const now = new Date();
+    const expirySec = parseInt(document.querySelector(".tf-btn.active")?.dataset.exp || "60");
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const intervalMinutes = Math.max(1, Math.round(expirySec / 60));
+    const schedules = [];
+    for (let i = 1; i <= 5; i++) {
+      const targetMinutes = nowMinutes + (i * intervalMinutes);
+      const hh = Math.floor(targetMinutes / 60) % 24;
+      const mm = targetMinutes % 60;
+      const timeStr = `${hh.toString().padStart(2, '0')}:${mm.toString().padStart(2, '0')}`;
+      schedules.push(`M1 ${pair.replace(" OTC", "_OTC").replace(" ", "_")} ${timeStr} ${decision === "CALL" ? "BUY" : "SELL"}`);
+    }
+    const schedInput = document.getElementById("sched-input");
+    if (schedInput) schedInput.value = schedules.join("\n");
+    document.getElementById("result-status").innerText += 
+      ` | ⏱ تم توليد ${schedules.length} إشارة زمنية — اضغط "⏱ قوائم زمنية" لبدء الجلسة`;
+  }
   // ============ showResult (مدمج مع QUANTEX) ============
   function showResult(result) {
     // Sleep Mode
@@ -1149,7 +1168,9 @@
     document.getElementById("confidence-label").innerText = `الثقة: ${result.confidence}%`;
     document.getElementById("reasons").innerHTML = result.reasons.map(r => `<span class="reason-tag">${r}</span>`).join("");
     lastResult = result;
-
+    if (result.decision === "CALL" || result.decision === "PUT") {
+      generateScheduleFromSignal(pair, result.decision);
+    }
     if (qxSettings.broadcast && result.decision !== "WAIT") {
       broadcastToTelegram(`📊 ${result.decision} ${pair}\nالثقة: ${result.confidence}%\n${result.reasons.join(" + ")}`);
     }
