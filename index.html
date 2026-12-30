@@ -1524,7 +1524,7 @@
       }
       
       if (priceData.price > 0) {
-        document.getElementById("pair-label").innerText = `${priceData.pair} @ ${priceData.price}`;
+      if (priceData.pair === selectedPair) {   document.getElementById("pair-label").innerText = `${selectedPair} @ ${priceData.price}`; } else {   document.getElementById("pair-label").innerText = selectedPair; }
       }
       const pair = document.getElementById("pair").value === "ALL" ? priceData.pair : document.getElementById("pair").value;
       updateMonitoredPairLabel(pair);
