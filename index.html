@@ -439,6 +439,7 @@
     const target = 40;
     const pct = Math.min(100, (count / target) * 100);
     document.getElementById("candles-count-label").innerText = `${count} / ${target}`;
+    document.getElementById("candles-count-label").style.direction = "ltr";
     document.getElementById("candles-progress-bar").style.width = pct + "%";
     const remaining = Math.max(0, target - count);
     const remEl = document.getElementById("candles-remaining-label");
