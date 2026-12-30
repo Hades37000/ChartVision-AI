@@ -118,13 +118,14 @@
     <!-- عدّاد الشموع -->
     <div class="candles-counter" id="candles-counter">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <span style="font-size:12px; font-weight:bold; color:var(--muted);">📊 عدّاد الشموع</span>
+        <span style="font-size:12px; font-weight:bold; color:var(--muted);">📊 عدّاد الشموع <span id="candles-pair-label" style="color:var(--green);font-size:11px;"></span></span>
         <span id="candles-count-label" style="font-size:13px; font-weight:900; color:var(--green);">0 / 40</span>
       </div>
       <div style="width:100%; height:8px; background:var(--bg); border-radius:6px; overflow:hidden;">
         <div id="candles-progress-bar" style="height:100%; width:0%; background:linear-gradient(90deg,#10b981,#38bdf8); transition:width 0.4s;"></div>
       </div>
       <div id="candles-remaining-label" style="font-size:11px; color:var(--muted); text-align:center; margin-top:6px;">جاري الانتظار... اضغط "عيّنة بيانات" للبدء</div>
+      <div id="candles-updated-at" style="font-size:9px; color:var(--muted); text-align:center; margin-top:4px; opacity:0.7;"></div>
     </div>
 
     <div class="stats-box">
@@ -399,6 +400,10 @@
   let candlesMonitorTimer = null;
   let soundEnabled = true;
   let currentLang = localStorage.getItem("chartvision_lang") || "ar";
+  let autoTrainAttempted = false; // منع تكرار التدريب التلقائي
+
+  // ==== الحفاظ على آخر زوج معروف بعد التحديث ====
+  window.__lastPair = localStorage.getItem("chartvision_last_pair") || null;
 
   let state = JSON.parse(localStorage.getItem("chartvision_state") || "null") || {
     settings: { sensitivity: "medium", minConfidence: 55, minCandles: 20 }
@@ -415,7 +420,21 @@
     localStorage.setItem("chartvision_logs", JSON.stringify(logs));
   }
 
-  // ============ عدّاد الشموع ============
+  // ============ حفظ الزوج الحقيقي ============
+  function rememberPair(pair) {
+    if (!pair || pair === "ALL") return;
+    window.__lastPair = pair;
+    localStorage.setItem("chartvision_last_pair", pair);
+  }
+
+  function updateMonitoredPairLabel(pair) {
+    const el = document.getElementById("candles-pair-label");
+    if (el) el.innerText = pair ? `(${pair})` : "";
+  }
+
+  // ============ عدّاد الشموع (مصحح) ============
+  let lastCandleUpdateTime = 0;
+
   function updateCandlesCounter(count) {
     const target = 40;
     const pct = Math.min(100, (count / target) * 100);
@@ -427,29 +446,54 @@
       remEl.innerText = "✅ اكتمل العدد! جاري تدريب الذكاء الاصطناعي...";
       remEl.style.color = "#10b981";
     } else if (count > 0) {
-      remEl.innerText = `⏳ باقي ${remaining} شمعة لجمعها — اضغط "عيّنة بيانات" لجلب المزيد`;
+      remEl.innerText = `⏳ باقي ${remaining} شمعة لجمعها`;
       remEl.style.color = "#f59e0b";
     } else {
       remEl.innerText = "جاري الانتظار... اضغط 'عيّنة بيانات' للبدء";
       remEl.style.color = "var(--muted)";
     }
+    lastCandleUpdateTime = Date.now();
   }
 
+  // تحديث "آخر تحديث" كل ثانية
+  setInterval(() => {
+    const el = document.getElementById("candles-updated-at");
+    if (!el || !lastCandleUpdateTime) return;
+    const age = Math.floor((Date.now() - lastCandleUpdateTime) / 1000);
+    el.innerText = age < 60 ? `آخر تحديث: منذ ${age} ث` : `آخر تحديث: منذ ${Math.floor(age/60)} دقيقة`;
+  }, 1000);
+
+  // ✅ الدالة المصححة: تحدد الزوج الصحيح
   async function fetchCandlesCountForMonitor() {
     try {
-      const pair = document.getElementById("pair").value;
-      let pairToUse = pair;
-      if (pair === "ALL") {
-        const lbl = document.getElementById("pair-label").innerText;
-        pairToUse = lbl.includes("@") ? lbl.split("@")[0].trim() : "EUR/USD OTC";
+      let pairToUse = document.getElementById("pair").value;
+
+      // 1) إذا كان "ALL"، استخدم آخر زوج محفوظ
+      if (pairToUse === "ALL") {
+        if (window.__lastPair) {
+          pairToUse = window.__lastPair;
+        } else {
+          // لم نعرف الزوج بعد — لا نجلب حتى يختار المستخدم
+          document.getElementById("candles-remaining-label").innerText = "اضغط 'عيّنة بيانات' لتحديد الزوج الحقيقي";
+          document.getElementById("candles-remaining-label").style.color = "#f59e0b";
+          return 0;
+        }
       }
+
+      updateMonitoredPairLabel(pairToUse);
       const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pairToUse)}`, { cache: "no-store" });
       const data = await res.json();
       const count = data.candles ? data.candles.length : 0;
       updateCandlesCounter(count);
-      if (count >= 40 && !aiTrained) {
-        const lines = data.candles.map(c => `${c.open},${c.high},${c.low},${c.close}`);
-        document.getElementById("csv-input").value = lines.join("\n");
+
+      // 2) التدريب التلقائي — مرة واحدة فقط، ولا يكتب فوق csv-input إذا كان فيه بيانات
+      if (count >= 40 && !aiTrained && !autoTrainAttempted) {
+        autoTrainAttempted = true;
+        const csvInput = document.getElementById("csv-input");
+        if (!csvInput.value.trim() || csvInput.value.trim().split("\n").length < 40) {
+          const lines = data.candles.map(c => `${c.open},${c.high},${c.low},${c.close}`);
+          csvInput.value = lines.join("\n");
+        }
         trainAIModel(true);
       }
       return count;
@@ -944,7 +988,7 @@
     const input = document.getElementById("checker-input").value.trim();
     const resultEl = document.getElementById("checker-result");
     if (!input) { resultEl.innerText = "⚠️ أدخل إشارات للفحص."; return; }
-    const pair = document.getElementById("pair").value === "ALL" ? "EUR/USD OTC" : document.getElementById("pair").value;
+    const pair = document.getElementById("pair").value === "ALL" ? (window.__lastPair || "EUR/USD OTC") : document.getElementById("pair").value;
     try {
       const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
       const data = await res.json();
@@ -1001,7 +1045,7 @@
 
       const hh = parseInt(timeMatch[1]), mm = parseInt(timeMatch[2]);
       const dir = dirMatch[1].toUpperCase().includes("B") || dirMatch[1].toUpperCase().includes("C") ? "CALL" : "PUT";
-      let pair = pairMatch ? pairMatch[1] : document.getElementById("pair").value;
+      let pair = pairMatch ? pairMatch[1] : (window.__lastPair || document.getElementById("pair").value);
       pair = pair.replace(/_/g, "/").replace("-OTC", " OTC").replace("OTC", " OTC").replace(/\s+/g, " ").trim();
       if (!pair.includes("OTC") && !pair.includes("otc")) pair += " OTC";
 
@@ -1155,7 +1199,7 @@
     }
   }
 
-  // ============ showResult (مدمج مع QUANTEX) ============
+  // ============ showResult (مع إصلاح اسم الزوج) ============
   function showResult(result) {
     if (qxSettings.sleep && isSleepTime() && result.decision !== "WAIT") {
       result.decision = "WAIT";
@@ -1179,9 +1223,17 @@
       }
     }
 
-    const pair = document.getElementById("pair").value;
+    // ✅ تحديد الزوج الحقيقي
+    let pair = document.getElementById("pair").value;
+    let realPair = pair;
+    if (pair === "ALL") {
+      realPair = window.__lastPair || "EUR/USD OTC";
+    }
+    // حفظ الزوج الحقيقي
+    if (realPair && realPair !== "ALL") rememberPair(realPair);
+
     const expiry = document.querySelector(".tf-btn.active")?.dataset.exp || "60";
-    document.getElementById("pair-label").innerText = pair;
+    document.getElementById("pair-label").innerText = pair === "ALL" ? `${realPair} (Auto)` : pair;
     document.getElementById("expiry-label").innerText = `Expiry: ${expiry}s`;
     const title = document.getElementById("prediction-title");
     title.innerText = result.decision;
@@ -1191,11 +1243,11 @@
     lastResult = result;
 
     if (result.decision === "CALL" || result.decision === "PUT") {
-      generateScheduleFromSignal(pair, result.decision);
+      generateScheduleFromSignal(realPair, result.decision);
     }
 
     if (qxSettings.broadcast && result.decision !== "WAIT") {
-      broadcastToTelegram(`📊 ${result.decision} ${pair}\nالثقة: ${result.confidence}%\n${result.reasons.join(" + ")}`);
+      broadcastToTelegram(`📊 ${result.decision} ${realPair}\nالثقة: ${result.confidence}%\n${result.reasons.join(" + ")}`);
     }
 
     if (result.decision === "CALL" || result.decision === "PUT") {
@@ -1203,7 +1255,7 @@
       const entry = result.entryPrice || parseFloat(document.getElementById("csv-input").value.trim().split(/\r?\n/).pop().split(",")[3]);
       const expirySec = parseInt(expiry);
       pendingSignal = {
-        pair, decision: result.decision, entryPrice: entry, expirySec,
+        pair: realPair, decision: result.decision, entryPrice: entry, expirySec,
         deadline: Date.now() + expirySec * 1000
       };
       document.getElementById("result-status").innerText = `⏳ جاري تقييم الإشارة خلال ${expirySec} ثانية...`;
@@ -1232,12 +1284,10 @@
   }
 
   // ============ توليد قائمة زمنية تلقائياً بعد التحليل ============
-  function generateScheduleFromSignal(pair, decision) {
+  function generateScheduleFromSignal(realPair, decision) {
     if (decision !== "CALL" && decision !== "PUT") return;
-    let realPair = pair;
-    if (pair === "ALL") {
-      const lbl = document.getElementById("pair-label").innerText;
-      realPair = lbl.includes("@") ? lbl.split("@")[0].trim() : "EUR/USD OTC";
+    if (!realPair || realPair === "ALL") {
+      realPair = window.__lastPair || "EUR/USD OTC";
     }
     const now = new Date();
     const expirySec = parseInt(document.querySelector(".tf-btn.active")?.dataset.exp || "60");
@@ -1452,21 +1502,36 @@
     }
   }
 
+  // ✅ loadSample مصحح: يحفظ الزوج الحقيقي
   async function loadSample() {
     try {
       const priceRes = await fetch("https://binaryserver.onrender.com/api/current_price", { cache: "no-store" });
       const priceData = await priceRes.json();
-      if (priceData.pair && document.getElementById("pair").value === "ALL") {
-        document.getElementById("pair").value = priceData.pair;
+      
+      // حفظ الزوج الحقيقي
+      if (priceData.pair && priceData.pair !== "ALL") {
+        rememberPair(priceData.pair);
       }
+      
+      // إذا كان الخيار "ALL"، اضبطه على الزوج الحقيقي
+      if (priceData.pair && document.getElementById("pair").value === "ALL") {
+        const dropdown = document.getElementById("pair");
+        const options = Array.from(dropdown.options).map(o => o.value);
+        if (options.includes(priceData.pair)) {
+          dropdown.value = priceData.pair;
+        }
+      }
+      
       if (priceData.price > 0) {
         document.getElementById("pair-label").innerText = `${priceData.pair} @ ${priceData.price}`;
       }
       const pair = document.getElementById("pair").value === "ALL" ? priceData.pair : document.getElementById("pair").value;
+      updateMonitoredPairLabel(pair);
+      
       const res = await fetch(`https://binaryserver.onrender.com/api/candles?pair=${encodeURIComponent(pair)}`, { cache: "no-store" });
       const data = await res.json();
       if (!data.candles || data.candles.length < 2) {
-        alert("⚠️ لا توجد شموع كافية بعد.");
+        alert("⚠️ لا توجد شموع كافية بعد. شغّل البوت وانتظر جمع الشموع.");
         updateCandlesCounter(0);
         startCandlesMonitor();
         return;
@@ -1474,11 +1539,20 @@
       const lines = data.candles.map(c => `${c.open},${c.high},${c.low},${c.close}`);
       if (priceData.price > 0) lines.push(`${priceData.price},${priceData.price},${priceData.price},${priceData.price}`);
       document.getElementById("csv-input").value = lines.join("\n");
-      analyzePrices();
+      
       updateCandlesCounter(data.candles.length);
+      
       if (data.candles.length < 40) startCandlesMonitor();
-      else { stopCandlesMonitor(); if (!aiTrained) setTimeout(() => { trainAIModel(true); }, 600); }
-    } catch (e) { alert("❌ تعذر جلب البيانات من السيرفر."); }
+      else {
+        stopCandlesMonitor();
+        if (!aiTrained && !autoTrainAttempted) {
+          autoTrainAttempted = true;
+          setTimeout(() => { trainAIModel(true); }, 600);
+        }
+      }
+      
+      analyzePrices();
+    } catch (e) { alert("❌ تعذر جلب البيانات من السيرفر: " + e.message); }
   }
 
   function clearData() {
@@ -1615,12 +1689,26 @@
   }
   function closeModal(id) { document.getElementById(id).classList.remove("active"); }
 
-  // ============ تهيئة ============
+  // ============ تهيئة (مصححة) ============
   updateStatsUI();
-  startCandlesMonitor();
-  logAction("تشغيل التطبيق");
 
   window.addEventListener("load", () => {
+    // 1) استعادة الزوج المحفوظ في dropdown
+    const savedPair = localStorage.getItem("chartvision_last_pair");
+    if (savedPair) {
+      const dropdown = document.getElementById("pair");
+      const options = Array.from(dropdown.options).map(o => o.value);
+      if (options.includes(savedPair)) {
+        dropdown.value = savedPair;
+        window.__lastPair = savedPair;
+      }
+    }
+    
+    // 2) بدء المراقبة
+    startCandlesMonitor();
+    logAction("تشغيل التطبيق");
+    
+    // 3) قفل PIN إذا كان مفعلاً
     const pin = localStorage.getItem("chartvision_pin");
     if (pin) {
       const entered = prompt("🔒 أدخل رمز PIN:");
